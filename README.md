@@ -8,7 +8,7 @@ Um script que deixa o **Ubuntu 26.04 LTS (GNOME 50, Wayland)** mais bonito e agr
 - **Efeito de vidro:** "Liquid Glass" na barra de cima, na dock, nos menus e nas notificações; vidro fosco na visão geral, na tela de bloqueio e atrás do terminal (via Blur my Shell).
 - **Dock:** embaixo, centralizada, com auto-ocultar inteligente, mostra só os apps da área de trabalho atual e aparece por um instante quando você troca de área.
 - **Uso diário:** Alt+Tab só da área atual, histórico da área de transferência em Super+V, luz noturna automática do pôr ao nascer do sol.
-- **Terminal:** Ghostty (ou Ptyxis) translúcido com paleta ciano; Zsh com autosugestões, realce de sintaxe e prompt Starship.
+- **Terminal:** Ghostty (ou Ptyxis) translúcido com paleta ciano; o Bash de sempre, com prompt Starship no mesmo tom e completions coloridas.
 - **Pode rodar de novo sem medo:** o script é idempotente, faz backup antes de mudar qualquer coisa e desfaz tudo com `--restore`.
 
 ## Uso
@@ -20,7 +20,7 @@ chmod +x setup-ubuntu.sh
 ACCENT=purple ./setup-ubuntu.sh    # opções por variável de ambiente
 ```
 
-Rode como usuário normal (não root), num terminal aberto dentro da sessão GNOME. O `sudo` só é pedido para instalar pacotes e trocar o shell de login. Extensões novas e o Zsh como shell padrão só passam a valer depois de sair e entrar de novo na sessão.
+Rode como usuário normal (não root), num terminal aberto dentro da sessão GNOME. O `sudo` só é pedido para instalar pacotes. Extensões novas só passam a valer depois de sair e entrar de novo na sessão.
 
 ## Documentação
 

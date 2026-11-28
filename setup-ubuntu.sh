@@ -57,7 +57,7 @@ readonly EXT_UBUNTU_TILING=tiling-assistant@ubuntu.com
 readonly EXT_PEEK=dock-peek@setup-ubuntu     # extensão local, gerada pelo script
 readonly EXTENSIONS=("$EXT_BLUR" "$EXT_CLIP")
 readonly RETIRED_EXTENSIONS=("$EXT_TILE")   # instaladas por versões anteriores do script
-readonly PACKAGES=(zsh zsh-autosuggestions zsh-syntax-highlighting starship fonts-inter fonts-hack
+readonly PACKAGES=(starship fonts-inter fonts-hack
                    gnome-shell-extension-prefs python3-gi dconf-cli libglib2.0-bin)
 # Caminhos do dconf que o script altera (salvos à parte para a restauração)
 readonly DCONF_PATHS=(/org/gnome/desktop/interface/ /org/gnome/desktop/wm/preferences/
@@ -271,7 +271,7 @@ preflight() {
 ensure_universe() {
   grep -rqsE '^(Components:.*[[:space:]]universe([[:space:]]|$)|deb .*[[:space:]]universe([[:space:]]|$))' \
     /etc/apt/sources.list /etc/apt/sources.list.d/ && return 0
-  info "Habilitando o componente oficial 'universe' (Ghostty, Starship e plugins do zsh)"
+  info "Habilitando o componente oficial 'universe' (Ghostty, Starship e fontes)"
   sudo add-apt-repository -y universe
 }
 install_packages() {
@@ -905,7 +905,7 @@ configure_terminal() {
   APPLIED+=("Terminal $TERM_CHOICE: só tema ciano e fundo translúcido (${TERMINAL_OPACITY}) com blur; padrão no Ctrl+Alt+T")
 }
 
-# --- 11. Zsh + Starship ---
+# --- 11. Prompt do Bash (Starship) ---
 starship_config() {  # prompt usuário@máquina:pasta (branch)$ com as cores das opções
   cat <<'EOF'
 # Gerado por setup-ubuntu.sh — prompt no formato do Ubuntu, em ciano:
@@ -952,87 +952,56 @@ error_symbol = '[\$](bold simbolo)'
 vimcmd_symbol = '[\$](bold branch)'
 EOF
 }
-configure_shell() {
-  step "Shell: Zsh + Starship + plugins"
-  if ! command -v zsh >/dev/null; then
-    warn "zsh não está instalado: etapa do shell pulada (instale o pacote e rode o script de novo)"
-    return 0
+retire_zsh() {
+  # Versões anteriores trocavam o shell de login para o zsh e configuravam os dotfiles dele.
+  # Desfaz só o que o script fez: o shell volta ao do primeiro backup, se ele não era o zsh
+  local orig=$BACKUP_ROOT/original before f existed
+  [[ -f $orig/login-shell ]] || return 0
+  before=$(<"$orig/login-shell")
+  if [[ $(login_shell) == */zsh && -n $before && $before != */zsh ]]; then
+    info "Voltando o shell de login para $before (o zsh foi definido por uma versão anterior do script; sudo)"
+    sudo chsh -s "$before" "$USER_NAME"
+    NEED_RELOGIN+=("o $(basename "$before") de volta como shell padrão")
+    ok "Shell padrão: $(basename "$before") (vale no próximo login)"
+    APPLIED+=("Shell de login de volta para $(basename "$before") (o script não usa mais o zsh)")
   fi
-  command -v starship >/dev/null || warn "starship não está instalado: o zsh funciona, mas sem o prompt personalizado"
-  upsert_block "$HOME/.zshenv" <<'EOF'
-# O compinit é chamado no ~/.zshrc (evita rodar duas vezes com o /etc/zsh/zshrc do Ubuntu)
-skip_global_compinit=1
-EOF
-  upsert_block "$HOME/.zprofile" <<'EOF'
-# O zsh não lê ~/.profile; isso mantém ~/.local/bin e afins no PATH da sessão
-[[ -r $HOME/.profile ]] && emulate sh -c '. "$HOME/.profile"'
-EOF
-  upsert_block "$HOME/.zshrc" <<'EOF'
+  # Quem usa o zsh por escolha própria fica com os blocos (o script só não os atualiza mais)
+  [[ $(login_shell) != */zsh ]] || return 0
+  for f in "$HOME/.zshenv" "$HOME/.zprofile" "$HOME/.zshrc"; do
+    f=$(real_path "$f")
+    [[ -f $f ]] && grep -qxF -- "$BLOCK_BEGIN" "$f" || continue
+    track_file block "$f"
+    # O arquivo existia antes do primeiro backup? Se não existia, é apagado quando fica vazio
+    existed=$(awk -F'\t' -v p="$f" '$1 == "block" && $2 == p && !d {print $3; d = 1}' "$orig/files.tsv" 2>/dev/null) || existed=""
+    restore_file "" block "$f" "${existed:-1}"
+  done
+}
+configure_shell() {
+  step "Prompt do Bash: Starship"
+  retire_zsh
+  upsert_block "$HOME/.bashrc" <<'EOF'
 # Gerado por setup-ubuntu.sh — personalize fora deste bloco. Mantenha-o no fim do arquivo:
-# o zsh-syntax-highlighting precisa ser o último a carregar.
-typeset -U path PATH
-path=("$HOME/.local/bin" $path)
-
-HISTFILE="$HOME/.zsh_history"
-HISTSIZE=50000
-SAVEHIST=50000
-setopt EXTENDED_HISTORY HIST_IGNORE_ALL_DUPS HIST_IGNORE_SPACE HIST_REDUCE_BLANKS SHARE_HISTORY
-setopt AUTO_CD INTERACTIVE_COMMENTS NO_BEEP
-
-autoload -Uz compinit
-compinit -d "${XDG_CACHE_HOME:-$HOME/.cache}/zcompdump-$ZSH_VERSION"
-zstyle ':completion:*' menu select
-zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}'
-zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
-
-# ↑/↓ buscam no histórico pelo que já foi digitado; Ctrl+←/→ pulam palavras
-bindkey -e
-autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
-zle -N up-line-or-beginning-search
-zle -N down-line-or-beginning-search
-for key in "${terminfo[kcuu1]}" '^[[A' '^[OA'; do [[ -n $key ]] && bindkey "$key" up-line-or-beginning-search; done
-for key in "${terminfo[kcud1]}" '^[[B' '^[OB'; do [[ -n $key ]] && bindkey "$key" down-line-or-beginning-search; done
-unset key
-bindkey '^[[1;5C' forward-word
-bindkey '^[[1;5D' backward-word
-
-alias ls='ls --color=auto' ll='ls -lah' la='ls -A' grep='grep --color=auto'
-
-ZSH_AUTOSUGGEST_STRATEGY=(history completion)
-ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=8'
-if [[ -r /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh ]]; then
-  source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
-  bindkey '^ ' autosuggest-accept   # Ctrl+Espaço aceita a sugestão
+# o Starship precisa ser o último a definir o prompt.
+if [[ $- == *i* ]]; then
+  bind 'set colored-stats on'              # lista de completions com as cores do ls
+  bind 'set colored-completion-prefix on'  # destaca nas completions o trecho já digitado
+  if command -v starship >/dev/null; then
+    eval "$(starship init bash)"
+    # Título da janela como no prompt padrão do Ubuntu (usuário@máquina: pasta)
+    __setup_ubuntu_title() { printf '\e]0;%s@%s: %s\a' "$USER" "${HOSTNAME%%.*}" "${PWD/#"$HOME"/\~}"; }
+    starship_precmd_user_func=__setup_ubuntu_title
+  fi
 fi
-
-(( $+commands[starship] )) && eval "$(starship init zsh)"
-
-typeset -gA ZSH_HIGHLIGHT_STYLES
-ZSH_HIGHLIGHT_STYLES[command]='fg=6'
-ZSH_HIGHLIGHT_STYLES[builtin]='fg=14'
-ZSH_HIGHLIGHT_STYLES[alias]='fg=6'
-ZSH_HIGHLIGHT_STYLES[unknown-token]='fg=1,bold'
-ZSH_HIGHLIGHT_STYLES[path]='underline'
-[[ -r /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]] &&
-  source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
 EOF
 
   starship_config | write_managed "$CONFIG_HOME/starship.toml"
 
-  local zsh_path
-  zsh_path=$(command -v zsh)
-  if [[ $(login_shell) == "$zsh_path" ]]; then
-    ok "Zsh já é o shell padrão"
-  else
-    info "Definindo $zsh_path como shell de login (sudo)"
-    sudo chsh -s "$zsh_path" "$USER_NAME"
-    NEED_RELOGIN+=("o zsh como shell padrão")
-    ok "Shell padrão: zsh (vale no próximo login)"
-  fi
   if command -v starship >/dev/null; then
-    APPLIED+=("Zsh (autosuggestions + syntax highlighting) com prompt usuário@máquina:pasta (branch)\$ em ciano")
+    ok "Prompt usuário@máquina:pasta (branch)\$ em ciano (vale nos terminais novos)"
+    APPLIED+=("Bash com prompt usuário@máquina:pasta (branch)\$ em ciano (Starship) e completions coloridas")
   else
-    APPLIED+=("Zsh com autosuggestions e syntax highlighting (sem Starship)")
+    warn "starship não está instalado: o Bash fica com o prompt de sempre"
+    APPLIED+=("Bash com completions coloridas (sem Starship)")
   fi
 }
 
@@ -1043,7 +1012,7 @@ summary() {
   for line in "${APPLIED[@]}"; do ok "$line"; done
   printf '\n%sBackup:%s %s\n' "$C_B" "$C_0" "$(tildify "$BACKUP_DIR")"
   printf '  Para desfazer: %s --restore   (volta ao primeiro backup: %s)\n' "$0" "$(tildify "$BACKUP_ROOT/original")"
-  printf '\n%sJá valem agora:%s modo escuro, destaque, fontes, luz noturna, dock, Alt+Tab, configurações do terminal.\n' "$C_B" "$C_0"
+  printf '\n%sJá valem agora:%s modo escuro, destaque, fontes, luz noturna, dock, Alt+Tab, terminal e prompt (nos terminais novos).\n' "$C_B" "$C_0"
   if (( ${#NEED_RELOGIN[@]} )); then
     local joined
     joined=$(printf '%s e ' "${NEED_RELOGIN[@]}")

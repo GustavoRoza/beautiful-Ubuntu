@@ -26,6 +26,7 @@ Ao implementar um item, marque-o aqui, documente em [etapas.md](etapas.md) e sig
 - [ ] **Espaçamento interno e estilo de cursor** no Ghostty (`window-padding-x/y`, `cursor-style`).
 - [ ] **Personalizações do usuário que não sejam sobrescritas:** hoje `config.ghostty` e `starship.toml` são gerados por inteiro. O Ghostty aceita incluir um arquivo opcional (`config-file = ?…`), o que abriria espaço para um `user.ghostty`.
 - [ ] **Ferramentas de terminal com cores coerentes** com a paleta (ex.: `bat`, `eza`, `fzf`), de forma opcional.
+- [ ] **Realce de sintaxe e autosugestões no Bash** com o ble.sh, se um dia ele entrar no APT oficial.
 
 ## Dívidas técnicas
 
@@ -42,3 +43,5 @@ Ao implementar um item, marque-o aqui, documente em [etapas.md](etapas.md) e sig
 ## Feito
 
 *(mova para cá os itens concluídos, com a data)*
+
+- [x] **2026-11-28:** o script não troca mais o shell de login para o zsh. O Bash continua padrão, com o mesmo prompt Starship em ciano.

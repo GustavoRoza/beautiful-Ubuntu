@@ -27,6 +27,8 @@ O porquê de cada escolha, para que uma melhoria futura não desfaça uma delas 
 
 ## Comportamento
 
+- **O Bash continua sendo o shell padrão (2026-11-28).** Até então o script trocava o shell de login para o zsh, com autosuggestions e syntax highlighting. Agora ele só aplica o visual ao Bash: prompt Starship em ciano, completions coloridas e título da janela como no Ubuntu. Realce de sintaxe e autosugestões no Bash exigiriam o ble.sh, que está fora do APT oficial (não foi encontrado na verificação de 2026-11-28). Quem rodou a versão antiga volta ao shell do primeiro backup, a menos que o zsh já fosse o shell antes do script.
+
 - **Super+V abre o histórico da área de transferência**, como no Windows e no macOS com gerenciadores de clipboard. As notificações continuam em Super+M.
 - **Alt+Tab e a dock mostram só a área de trabalho atual**, para cada área funcionar como um contexto separado.
 - **A luz noturna usa 3500 K** em vez dos 2700 K do GNOME, que deixam a tela bem alaranjada, e a localização com precisão de cidade, que basta para o pôr do sol.
@@ -37,5 +39,5 @@ O porquê de cada escolha, para que uma melhoria futura não desfaça uma delas 
 - **Nunca rodar como root**, e o `sudo` só onde é necessário.
 - **O backup fica com `chmod 700`**, porque o dump completo do dconf pode ter histórico e dados pessoais.
 - **A extração das extensões é segura:** caminhos que saiam da pasta (zip slip) são recusados, o `metadata.json` é obrigatório e a troca de pasta é atômica.
-- **Blocos gerenciados nos dotfiles**, para que o usuário continue dono dos próprios `~/.zshrc`, `~/.zshenv` e `~/.zprofile`.
+- **Blocos gerenciados nos dotfiles**, para que o usuário continue dono do próprio `~/.bashrc`.
 - **Os symlinks de dotfiles são seguidos** (`real_path`), então quem usa stow ou um repositório de dotfiles tem o arquivo real editado e o link continua intacto.

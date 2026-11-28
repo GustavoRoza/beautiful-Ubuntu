@@ -20,7 +20,7 @@
 |---|---|---|
 | `APPLIED[]` | cada etapa | linhas do resumo |
 | `WARNINGS[]` | `warn` | avisos no fim do resumo |
-| `NEED_RELOGIN[]` | extensões novas, `chsh` | "Exigem logout/login" |
+| `NEED_RELOGIN[]` | extensões novas, volta do shell de login | "Exigem logout/login" |
 | `OK_EXTS[]` | `install_extensions` | lista a ativar |
 | `INSTALLED_PKGS[]` | `install_packages` | `packages-installed.txt` |
 | `SHELL_VERSION`, `SHELL_MAJOR` | `preflight` | download de extensões, metadata do dock-peek |
@@ -52,7 +52,7 @@ Três trechos em Python embutidos (heredoc `<<'PY'`, rodados com `"$SETUP_PYTHON
 - **Idempotente:** rodar de novo não duplica nada. Arquivos iguais aparecem como "(sem mudanças)", listas não repetem itens e blocos são substituídos.
 - **Tolerante a versões:** a chave não existe? Avisa e segue. O efeito do Blur my Shell não existe? Usa uma reserva. O GNOME é diferente do esperado? Avisa.
 - **Não destrutivo:** faz backup antes de mudar, edita só dentro do próprio bloco nos dotfiles e só remove o que o próprio script instalou.
-- **Privilégio mínimo:** nunca roda como root, e o `sudo` aparece só para `apt-get`, `add-apt-repository` e `chsh`.
+- **Privilégio mínimo:** nunca roda como root, e o `sudo` aparece só para `apt-get`, `add-apt-repository` e `chsh` (este último só para desfazer o zsh de versões anteriores).
 - **Só repositórios oficiais:** APT do Ubuntu (main + universe) e extensions.gnome.org. Nada de PPA nem `curl | sh`.
 
 ## Armadilhas
@@ -65,7 +65,7 @@ Três trechos em Python embutidos (heredoc `<<'PY'`, rodados com `"$SETUP_PYTHON
 - **Locale:** a saída do `apt-cache` é traduzida ("Candidato:"), por isso ele roda com `LC_ALL=C LANGUAGE=''`.
 - **`set -e`:** os utilitários avisam e retornam 0 em falhas que não são graves, para uma chave ausente não derrubar o script inteiro. Mantenha esse padrão.
 - **`write_managed` sobrescreve o arquivo inteiro** (`config.ghostty`, `starship.toml`…). O que o usuário editou à mão nesses arquivos se perde na próxima execução, embora fique no backup.
-- **O bloco gerenciado sempre vai para o fim do arquivo.** Isso é proposital: o zsh-syntax-highlighting precisa carregar por último.
+- **O bloco gerenciado sempre vai para o fim do arquivo.** Isso é proposital: no `~/.bashrc`, o Starship precisa ser o último a definir o prompt.
 - **dock-peek** declara só o `SHELL_MAJOR` atual. Depois de um upgrade do GNOME, o script precisa rodar de novo.
 
 ## Como adicionar uma etapa

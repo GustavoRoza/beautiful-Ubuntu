@@ -20,7 +20,6 @@ Instala só o que falta, e só aí chama o `sudo`. Habilita o componente `univer
 
 | Pacote | Para quê |
 |---|---|
-| `zsh`, `zsh-autosuggestions`, `zsh-syntax-highlighting` | shell e plugins |
 | `starship` | prompt |
 | `fonts-inter`, `fonts-hack` | fontes da interface e monoespaçada |
 | `gnome-shell-extension-prefs` | app Extensões; com ele o Shell atualiza as extensões sozinho |
@@ -105,19 +104,18 @@ Paleta escura em tons de ciano para os dois terminais: fundo `#0b1519`, texto `#
 - `~/.config/ubuntu-xdg-terminals.list`: terminal padrão do `xdg-terminal-exec` (Ctrl+Alt+T e "Abrir no terminal"). Com Ghostty, o Ptyxis entra como segunda opção;
 - o terminal é adicionado aos favoritos da dock (`org.gnome.shell favorite-apps`).
 
-## 11. Zsh + Starship — `configure_shell`
+## 11. Prompt do Bash — `configure_shell`
 
-É pulada se o zsh não estiver instalado. Os dotfiles recebem um **bloco gerenciado** entre `# >>> setup-ubuntu >>>` e `# <<< setup-ubuntu <<<`, e o resto do arquivo fica como estava.
+O shell de login **não é alterado**: continua o Bash de sempre, só que com outro visual.
 
-| Arquivo | Conteúdo do bloco |
-|---|---|
-| `~/.zshenv` | `skip_global_compinit=1` (evita rodar o compinit duas vezes) |
-| `~/.zprofile` | lê o `~/.profile`, que o zsh ignora, para manter `~/.local/bin` e afins no PATH |
-| `~/.zshrc` | histórico de 50 mil linhas compartilhado, `AUTO_CD`, completion com menu e sem diferenciar maiúsculas, ↑/↓ buscando pelo prefixo digitado, Ctrl+←/→ pulando palavras, aliases de `ls`/`grep`, autosuggestions (Ctrl+Espaço aceita), Starship, cores do syntax highlighting (sempre carregado por último) |
+O `~/.bashrc` recebe um **bloco gerenciado** entre `# >>> setup-ubuntu >>>` e `# <<< setup-ubuntu <<<`, e o resto do arquivo fica como estava. O bloco só age em shells interativos e faz três coisas:
+- liga as completions coloridas do readline: `colored-stats` usa as cores do `ls` e `colored-completion-prefix` destaca o trecho já digitado;
+- inicia o Starship, se ele estiver instalado;
+- mantém o título da janela como no prompt padrão do Ubuntu (`usuário@máquina: pasta`), que o Starship sozinho não define (`starship_precmd_user_func`).
 
-`~/.config/starship.toml` é gerado por inteiro. O prompt segue o formato do Ubuntu, sem ícones: `usuário@máquina:~/pasta (branch)$`, com as cores `CYAN_USER`, `CYAN_LIGHT`, `CYAN_BRANCH` e `CYAN` (símbolo `$`).
+O `~/.config/starship.toml` é gerado por inteiro. O prompt segue o formato do Ubuntu, sem ícones: `usuário@máquina:~/pasta (branch)$`, com as cores `CYAN_USER`, `CYAN_LIGHT`, `CYAN_BRANCH` e `CYAN` (símbolo `$`). Ele vale nos terminais abertos depois da execução, sem precisar de logout.
 
-Por fim, faz `sudo chsh -s $(command -v zsh)` se o zsh ainda não for o shell de login.
+**Migração de versões anteriores** (`retire_zsh`): as versões antigas trocavam o shell de login para o zsh. Se o shell atual é o zsh e o do primeiro backup não era, o script volta para o shell do backup (`sudo chsh`). Ele também tira os blocos do setup-ubuntu de `~/.zshenv`, `~/.zprofile` e `~/.zshrc`, e apaga os arquivos que não existiam antes e ficaram vazios. Se o zsh já era o shell antes do script, nada disso é feito. Os pacotes do zsh não são desinstalados.
 
 ## 12. Resumo — `summary`
 

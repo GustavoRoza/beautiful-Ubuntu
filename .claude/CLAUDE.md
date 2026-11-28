@@ -2,7 +2,7 @@
 
 ## O que é
 
-Um único script Bash, `setup-ubuntu.sh`, que personaliza o **Ubuntu 26.04 LTS (GNOME 50, Wayland)**: modo escuro com destaque nativo, fontes Inter e Hack, vidro do Blur my Shell, dock, Alt+Tab por área, clipboard, luz noturna, Ghostty/Ptyxis em ciano e Zsh + Starship.
+Um único script Bash, `setup-ubuntu.sh`, que personaliza o **Ubuntu 26.04 LTS (GNOME 50, Wayland)**: modo escuro com destaque nativo, fontes Inter e Hack, vidro do Blur my Shell, dock, Alt+Tab por área, clipboard, luz noturna, Ghostty/Ptyxis em ciano e prompt Starship no Bash.
 **Objetivo:** melhorar o script aos poucos para deixar o Ubuntu cada vez mais bonito. As ideias estão em `docs/roadmap.md`.
 
 ## Idioma
@@ -23,6 +23,7 @@ Comentários, mensagens do script, documentação e commits em **português do B
 - As linhas 2–8 do script são o texto do `--help`.
 - Mantenha o script idempotente, tolerante a versões (avisar e seguir) e restrito a repositórios oficiais (APT do Ubuntu + extensions.gnome.org).
 - Antes de reverter uma escolha existente, leia `docs/decisoes.md`.
+- **O shell de login não é alterado:** o usuário quer o Bash de sempre. Mudanças de visual do shell vão no bloco do `~/.bashrc`, nunca num `chsh` para outro shell.
 
 ## Ao mudar o script, atualize a documentação junto
 

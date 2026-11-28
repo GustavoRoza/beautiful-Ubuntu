@@ -18,7 +18,7 @@ O repositório tem um único script, [`setup-ubuntu.sh`](../setup-ubuntu.sh), qu
 
 - Ubuntu 26.04 LTS com GNOME 50 em sessão Wayland. Em outras versões o script avisa e tenta seguir mesmo assim.
 - Rodar como usuário comum, num terminal dentro da sessão gráfica (precisa de `DBUS_SESSION_BUS_ADDRESS` e de `XDG_CURRENT_DESKTOP` contendo `GNOME`).
-- `sudo` para instalar pacotes do APT oficial e trocar o shell de login.
+- `sudo` para instalar pacotes do APT oficial.
 - Internet para baixar as extensões do extensions.gnome.org.
 
 ## Fluxo de execução
@@ -30,8 +30,8 @@ O repositório tem um único script, [`setup-ubuntu.sh`](../setup-ubuntu.sh), qu
 
 O backup (etapa 3) vem antes de qualquer mudança de configuração. A etapa 2 só instala pacotes, por isso pode vir antes dele.
 
-Valem na hora: modo escuro, destaque, fontes, luz noturna, dock, Alt+Tab e as configurações do terminal.
-Pedem logout/login: extensões recém-instaladas (no Wayland o Shell não pode ser reiniciado) e o Zsh como shell padrão.
+Valem na hora: modo escuro, destaque, fontes, luz noturna, dock, Alt+Tab, as configurações do terminal e o prompt (nos terminais abertos depois).
+Pedem logout/login: extensões recém-instaladas (no Wayland o Shell não pode ser reiniciado).
 
 ## Modos de uso
 
