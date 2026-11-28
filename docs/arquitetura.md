@@ -1,0 +1,89 @@
+# Arquitetura do script
+
+`setup-ubuntu.sh` é um arquivo Bash único (`set -Eeuo pipefail`), dividido em seções com cabeçalhos `# --- N. Nome ---`:
+
+| Seção | Conteúdo |
+|---|---|
+| Cabeçalho (linhas 2–8) | uso; **é o texto do `--help`** (`usage()` imprime as linhas 2–8) |
+| Comentário de contexto | o que mudou no Ubuntu 26.04/GNOME 50 e foi levado em conta |
+| `Opções` | variáveis de ambiente com padrão (ver [configuracao.md](configuracao.md)) |
+| Constantes | caminhos XDG, UUIDs, `PACKAGES`, `DCONF_PATHS`, marcadores de bloco, IDs de pipeline, paleta |
+| `Saída` | cores, `step/info/ok/warn/die`, `trap ERR` |
+| `Utilitários` | funções de gsettings, arquivos e backup (abaixo) |
+| `1.` … `11.` | uma função por etapa (ver [etapas.md](etapas.md)) |
+| `Resumo`, `Restauração` | `summary`, `restore`, `restore_file` |
+| `main` | trata os argumentos e chama as etapas em ordem |
+
+## Estado global
+
+| Variável | Preenchida em | Usada em |
+|---|---|---|
+| `APPLIED[]` | cada etapa | linhas do resumo |
+| `WARNINGS[]` | `warn` | avisos no fim do resumo |
+| `NEED_RELOGIN[]` | extensões novas, `chsh` | "Exigem logout/login" |
+| `OK_EXTS[]` | `install_extensions` | lista a ativar |
+| `INSTALLED_PKGS[]` | `install_packages` | `packages-installed.txt` |
+| `SHELL_VERSION`, `SHELL_MAJOR` | `preflight` | download de extensões, metadata do dock-peek |
+| `BEFORE_SHELL`, `BEFORE_PKGS[]`, `BEFORE_EXTS[]` | `preflight` | backup |
+| `TERM_CHOICE` | `install_packages` | terminal, blur, xdg-terminals |
+| `BACKUP_DIR` | `make_backup` | `track_file` |
+
+## Funções utilitárias
+
+| Função | O que faz |
+|---|---|
+| `gset [--schemadir DIR] SCHEMA KEY VALOR` | grava só se a chave existir e for gravável; caso contrário avisa e retorna 0 |
+| `xset UUID SCHEMA KEY VALOR` | `gset` com os schemas de uma extensão (local ou do sistema) |
+| `ext_schemadir UUID` | acha a pasta com `gschemas.compiled` da extensão |
+| `strv [--schemadir DIR] SCHEMA KEY add\|remove ITEM…` | edita listas de strings sem duplicar itens (Python + Gio) |
+| `bms_set COMPONENTE KEY VALOR` | `xset` no Blur my Shell só se a chave existir na versão instalada |
+| `blur_has EFEITO…` | verifica se o Blur my Shell instalado tem esses efeitos |
+| `write_managed DEST < conteúdo` | **arquivo inteiro** gerado pelo script: segue symlinks, só grava se mudou, registra no backup |
+| `upsert_block ARQ < conteúdo` | **bloco gerenciado** no fim do arquivo; o resto é preservado |
+| `install_if_changed TMP DEST MODO` | base das duas anteriores (`cmp`, `track_file`, `install -m 0644`) |
+| `track_file file\|block PATH` | grava o estado anterior no `files.tsv`, uma vez por execução |
+| `pkg_installed`, `apt_has_candidate` | consultas ao dpkg/apt (com `LC_ALL=C`) |
+| `yaru_variant`, `terminal_desktop`, `terminal_wm_class` | mapeamentos |
+
+Três trechos em Python embutidos (heredoc `<<'PY'`, rodados com `"$SETUP_PYTHON" -I -`): `strv`, `ego_install` e `blur_pipeline`. O Python entra onde o `gsettings` da linha de comando é ruim: listas sem duplicar, variants aninhados (`a{sa{sv}}`) e download e extração seguros.
+
+## Princípios
+
+- **Idempotente:** rodar de novo não duplica nada. Arquivos iguais aparecem como "(sem mudanças)", listas não repetem itens e blocos são substituídos.
+- **Tolerante a versões:** a chave não existe? Avisa e segue. O efeito do Blur my Shell não existe? Usa uma reserva. O GNOME é diferente do esperado? Avisa.
+- **Não destrutivo:** faz backup antes de mudar, edita só dentro do próprio bloco nos dotfiles e só remove o que o próprio script instalou.
+- **Privilégio mínimo:** nunca roda como root, e o `sudo` aparece só para `apt-get`, `add-apt-repository` e `chsh`.
+- **Só repositórios oficiais:** APT do Ubuntu (main + universe) e extensions.gnome.org. Nada de PPA nem `curl | sh`.
+
+## Armadilhas
+
+- **`TOTAL_STEPS=12` é fixo.** Quem adiciona ou remove uma etapa precisa atualizar esse número.
+- **O `--help` são as linhas 2–8 do arquivo.** Mexer no cabeçalho muda a ajuda.
+- **`DCONF_PATHS`:** uma chave gravada fora desses caminhos não é desfeita pelo `--restore`.
+- **Ordem:** toda etapa que altera configuração precisa vir **depois** de `make_backup`. Antes dele só ficam o `preflight` e a instalação de pacotes.
+- **`pipefail` + SIGPIPE:** `cmd | grep -q` pode falhar à toa, porque o `grep` fecha o pipe e o `cmd` morre. Use `fc-list -q` e um `awk` sem `exit`, como o script já faz.
+- **Locale:** a saída do `apt-cache` é traduzida ("Candidato:"), por isso ele roda com `LC_ALL=C LANGUAGE=''`.
+- **`set -e`:** os utilitários avisam e retornam 0 em falhas que não são graves, para uma chave ausente não derrubar o script inteiro. Mantenha esse padrão.
+- **`write_managed` sobrescreve o arquivo inteiro** (`config.ghostty`, `starship.toml`…). O que o usuário editou à mão nesses arquivos se perde na próxima execução, embora fique no backup.
+- **O bloco gerenciado sempre vai para o fim do arquivo.** Isso é proposital: o zsh-syntax-highlighting precisa carregar por último.
+- **dock-peek** declara só o `SHELL_MAJOR` atual. Depois de um upgrade do GNOME, o script precisa rodar de novo.
+
+## Como adicionar uma etapa
+
+1. Crie `apply_<algo>()` começando com `step "Descrição"`, na seção numerada certa.
+2. Chame a função em `main()`, depois de `make_backup`, e atualize `TOTAL_STEPS`.
+3. Grave configurações só com `gset`, `xset` ou `strv`, nunca com `gsettings set` direto.
+4. Confira se o caminho do schema está em `DCONF_PATHS`; se não estiver, acrescente.
+5. Para arquivos, use `write_managed` (o arquivo é todo do script) ou `upsert_block` (o arquivo é do usuário).
+6. Pacotes novos vão em `PACKAGES`, só do APT oficial. Extensões da loja vão em `EXTENSIONS`; para aposentar uma, mova-a para `RETIRED_EXTENSIONS`.
+7. Opções novas: declare em `Opções`, valide no `preflight` e documente em [configuracao.md](configuracao.md).
+8. Registre o resultado com `APPLIED+=(…)`, e com `NEED_RELOGIN+=(…)` se depender de logout.
+9. Atualize [etapas.md](etapas.md), [roadmap.md](roadmap.md) e, se houver uma escolha não óbvia, [decisoes.md](decisoes.md).
+
+## Como testar
+
+- `bash -n setup-ubuntu.sh` (sintaxe) e `shellcheck setup-ubuntu.sh` (`sudo apt install shellcheck`).
+- O ideal é rodar numa **VM com Ubuntu 26.04**: o script altera a sessão de verdade, usa `sudo` e troca o shell de login.
+- Rode **duas vezes**. Na segunda, os arquivos devem aparecer como "(sem mudanças)" e nenhum aviso novo deve surgir.
+- Teste `--restore` e confira se dconf, dotfiles, extensões e shell voltaram ao que eram.
+- Teste as variações que mudam o caminho do código: `TERMINAL_APP=ptyxis`, `DOCK_PEEK_MS=0`, `TERMINAL_BLUR=0`, `USE_LOCATION=0`, `GLASS_TINT=#rrggbb`.
