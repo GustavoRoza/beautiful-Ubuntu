@@ -41,12 +41,14 @@ O script cria três pipelines próprios e não mexe nos que você tiver criado:
 
 | ID | Nome | Efeitos | Usado em |
 |---|---|---|---|
-| `pipeline_setup_glass_dock` | Liquid Glass claro | `luminosity` (sat. 1.15) → `refraction` (blur `$GLASS_BLUR`, véu branco 0.12 ou `$GLASS_TINT` a 0.25) → `noise` | barra de cima, dock, pastas de apps |
-| `pipeline_setup_glass_popup` | Liquid Glass escuro | `luminosity` (1.2) → `refraction` (blur 18, véu escuro 0.38) → `noise` | menus, Configurações rápidas, calendário, notificações, Alt+Tab, OSDs, diálogos |
-| `pipeline_setup_glass` | Vidro fosco | `dual_kawase_blur` (raio 40, brilho 0.85) → `luminosity` (1.2) → `noise` | visão geral, tela de bloqueio, captura de tela, terminal |
+| `pipeline_setup_glass_dock` | Liquid Glass claro | `luminosity` (sat. 1.15) → `refraction` (blur `$GLASS_BLUR`, véu branco 0.12 ou `$GLASS_TINT` a 0.25; com paleta, o tom é a primária) → `noise` | barra de cima, dock, pastas de apps |
+| `pipeline_setup_glass_popup` | Liquid Glass escuro / Vidro claro dos menus | `luminosity` (1.2) → `refraction` (blur 18; véu escuro a 0.38 no modo escuro, claro a 0.55 no modo claro; com paleta, o véu é o fundo dela) → `noise` | menus, Configurações rápidas, calendário, notificações, Alt+Tab, OSDs, diálogos |
+| `pipeline_setup_glass` | Vidro fosco | `dual_kawase_blur` (raio 40, brilho 0.85) → `color` (só com paleta: o fundo dela a 0.10) → `luminosity` (1.2) → `noise` | visão geral, tela de bloqueio, captura de tela, terminal |
+
+O véu dos menus segue o modo aplicado pelo script, porque o texto do GNOME Shell é branco no modo escuro e escuro no claro. Se o modo for trocado depois pelo GNOME, rode o script de novo com `--escuro` ou `--claro`.
 
 Reservas, conforme a versão instalada:
-- **sem o efeito `refraction`:** a dock e o painel usam `dual_kawase_blur` (raio `GLASS_BLUR×2`) + `color`, e os popups usam `dual_kawase_blur` com brilho 0.6;
+- **sem o efeito `refraction`:** a dock e o painel usam `dual_kawase_blur` (raio `GLASS_BLUR×2`) + `color`, e os popups usam `dual_kawase_blur` com brilho 0.6 no modo escuro (mais um `color` com o fundo da paleta a 0.25, se houver) ou brilho 1.0 com um `color` claro a 0.55 no modo claro;
 - **sem os efeitos básicos** (`dual_kawase_blur luminosity color noise`, presentes a partir da v76): tudo usa `pipeline_default`.
 
 Para saber quais efeitos existem, `blur_has` procura as definições nos `.js` da extensão instalada.

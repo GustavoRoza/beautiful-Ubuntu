@@ -22,7 +22,20 @@ O porquê de cada escolha, para que uma melhoria futura não desfaça uma delas 
 - **Liquid Glass claro na barra e na dock, escuro nos menus.** Sobre janelas claras, o texto branco dos menus e notificações precisa de um véu escuro para continuar legível, como no material escuro do macOS/iOS.
 - **Blur dinâmico na barra e na dock.** O blur estático só desfoca o papel de parede e vira um bloco opaco quando passa sobre uma janela.
 - **O blur do terminal vem do Blur my Shell.** O `background-blur` do Ghostty só funciona no KDE e no macOS.
-- **Paleta ciano com contraste ≈ 14:1** entre texto e fundo no terminal.
+- **Paletas tiradas dos wallpapers (2026-11-28).** A identidade visual deixou de ser um ciano fixo. Cada wallpaper de `wlppr/` dá uma paleta de cinco papéis (fundo, superfície, primária, secundária, acento), extraída por `tools/extrair-paletas.py` com k-means em OKLab. Detalhes que não são óbvios:
+  - o peso de cada cor é a **raiz** da frequência, para o fundo liso (mais da metade dos pixels) não engolir as cores pequenas e vivas;
+  - a primária e a secundária são o tom **mais saturado** da maior e da segunda maior família de matiz (com pelo menos 2% da imagem), e não o mais frequente, que costuma ser a sombra do degradê;
+  - o acento é o tom claro (L ≥ 0,6) mais vivo que se afasta das outras duas na matiz; os tons médios viravam cores barrentas no texto. Com k = 16 a escolha fica estável entre amostragens de 360 a 640 px; com k = 12 o acento do `vermelho` oscilava;
+  - o nome vem da matiz da primária. Por isso nenhuma paleta se chama `roxo`: o violeta só aparece como secundária;
+  - o script recebe as cores prontas e não depende de Pillow nem de numpy.
+- **Contraste mínimo: 4,5:1 para texto e 3:1 para o prompt em negrito**, sobre o fundo do terminal. A cor que não passa é clareada (no modo claro, escurecida) em OKLCH mantendo a matiz. Quatro cores do prompt escuro ficam perto de 3:1 (o `$` da `azul` e as secundárias de `amarelo`, `ciano` e `verde`); subir para 4,5:1 foi avaliado e recusado para manter as cores das paletas aprovadas.
+- **Cores ANSI derivadas da paleta.** A primária, a secundária e o acento ocupam a cor ANSI cuja faixa de matiz contém a deles; as demais ficam com os tons da antiga paleta ciano. Vermelho (10°–40° em OKLCH) e verde (130°–170°) têm faixas estreitas para continuarem lembrando erro e sucesso. No modo claro, "brilhante" é o tom mais escuro (mais contraste), e o branco (7 e 15) fica fora da regra de contraste, como o preto (0) no modo escuro.
+- **Destaque do GNOME pela matiz da primária**, comparada com as cores de destaque do libadwaita.
+- **Sem `--paleta`, o script não mexe em cores nem no papel de parede (2026-11-28).** Antes ele aplicava sempre o ciano, o `teal` e o modo escuro. Agora, sem paleta, destaque, tema GTK, tema do terminal e prompt ficam como estão; o Starship nem é configurado e o Bash fica com o prompt do Ubuntu. O ciano feito à mão foi removido: só existem as paletas dos wallpapers.
+- **Modo escuro e claro por parâmetro (`--escuro`, `--claro`).** Cada paleta tem as duas variantes. Sem nenhum dos dois, o modo do sistema não muda e a paleta usa a variante do modo atual. O terminal e o prompt **ficam no modo do script**: o Starship tem cores fixas no arquivo e não acompanha uma troca feita pelo GNOME; deixar o terminal seguir o sistema faria o prompt descasar dele. Para trocar, roda-se o script de novo.
+- **O véu dos menus segue o modo.** O GNOME Shell tem estilo claro (texto escuro) desde antes do 46, então o véu escuro dos menus vira claro no modo claro; com paleta, o véu é o fundo dela. Pelo mesmo motivo da decisão anterior, ele não acompanha uma troca de modo feita depois pelo GNOME.
+- **Vidro fosco com véu de 10% do fundo da paleta**, para a visão geral e a tela de bloqueio puxarem para a mesma cor. Sem paleta ele continua sem cor.
+- **O wallpaper é copiado para `~/.local/share/backgrounds/`** em vez de apontar para `wlppr/`: o repositório pode mudar de lugar ou ser apagado.
 - **O prompt segue o formato do Ubuntu** (`usuário@máquina:pasta$`), sem ícones, então não depende de uma Nerd Font.
 
 ## Comportamento
