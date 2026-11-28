@@ -12,7 +12,7 @@ Cada execução cria uma pasta nova. Nada é apagado automaticamente.
     ├── backup-dconf-<ts>.ini          dump completo do dconf (/), para recuperação manual
     ├── dconf/
     │   ├── index.tsv                  caminho do dconf → arquivo
-    │   └── 1.ini … 8.ini              dump de cada caminho em DCONF_PATHS
+    │   └── 1.ini … 9.ini              dump de cada caminho em DCONF_PATHS
     ├── files.tsv                      estado de cada arquivo antes da 1ª mudança
     ├── files/<caminho absoluto>       cópia dos arquivos que já existiam
     ├── login-shell                    shell de login de antes
@@ -28,6 +28,7 @@ Cada execução cria uma pasta nova. Nada é apagado automaticamente.
 /org/gnome/desktop/wm/preferences/     /org/gnome/system/location/
 /org/gnome/desktop/peripherals/touchpad/  /org/gnome/shell/   (inclui extensões, dock, atalhos)
 /org/gnome/mutter/                     /org/gnome/Ptyxis/
+/org/gnome/desktop/background/         (papel de parede da paleta)
 ```
 
 > **Regra:** qualquer chave nova que o script passe a gravar precisa estar debaixo de um desses caminhos. Se não estiver, acrescente o caminho em `DCONF_PATHS`, senão o `--restore` não desfaz a mudança.
@@ -56,6 +57,8 @@ Sem argumento, usa `~/setup-ubuntu-backup/original`, ou seja, o estado de antes 
 6. **Pacotes:** **não** são removidos. O script só imprime o `sudo apt remove …` dos que ele instalou, deixando de fora `python3-gi`, `dconf-cli` e `libglib2.0-bin`, que fazem parte da base do sistema.
 
 No fim, peça logout/login para o Shell recarregar as extensões.
+
+O wallpaper copiado para `~/.local/share/backgrounds/` entra no `files.tsv` como qualquer arquivo gerado, então o `--restore` o apaga. Backups feitos antes de `/org/gnome/desktop/background/` entrar em `DCONF_PATHS` não têm essa seção; a cadeia de backups resolve isso, porque o primeiro backup posterior que a registrou guarda o papel de parede de antes da primeira mudança.
 
 ## Limitações conhecidas
 

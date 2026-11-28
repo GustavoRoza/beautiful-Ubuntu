@@ -6,7 +6,9 @@ Ao implementar um item, marque-o aqui, documente em [etapas.md](etapas.md) e sig
 
 ## Visual da área de trabalho
 
-- [ ] **Papel de parede** que combine com a paleta ciano, com versões clara e escura (`org.gnome.desktop.background picture-uri` / `picture-uri-dark`) e o mesmo na tela de bloqueio (`org.gnome.desktop.screensaver`). Exige colocar `/org/gnome/desktop/background/` e `/org/gnome/desktop/screensaver/` em `DCONF_PATHS`.
+- [ ] **Papel de parede na tela de bloqueio** separado do da área de trabalho (`org.gnome.desktop.screensaver`). Hoje o bloqueio usa o mesmo da paleta. Exige `/org/gnome/desktop/screensaver/` em `DCONF_PATHS`.
+- [ ] **Terminal que acompanha a troca de modo feita pelo GNOME** (Ghostty `theme = light:…,dark:…`, Ptyxis com `[Light]`/`[Dark]`). Hoje o terminal fica no modo do script porque o prompt do Starship tem cores fixas; seria preciso um prompt que passe no contraste nos dois fundos.
+- [ ] **Wallpapers com versão clara e escura** (`picture-uri` diferente de `picture-uri-dark`), se aparecerem pares em `wlppr/`.
 - [ ] **Barra de cima:** dia da semana no relógio e porcentagem da bateria (`clock-show-weekday`, `show-battery-percentage` em `org.gnome.desktop.interface`, caminho que já está no backup).
 - [ ] **Botões da barra de título** (`org.gnome.desktop.wm.preferences button-layout`).
 - [ ] **Dock mais limpa:** esconder lixeira e unidades montadas (`show-trash`, `show-mounts`) e escolher a posição do botão de apps (`show-apps-at-top`).
@@ -19,7 +21,6 @@ Ao implementar um item, marque-o aqui, documente em [etapas.md](etapas.md) e sig
 
 - [ ] **Apps Flatpak GTK3** seguindo o tema Yaru escolhido.
 - [ ] **Apps Qt** com aparência próxima à do GNOME no modo escuro.
-- [ ] **Modo claro:** hoje só existe o escuro; faltariam uma paleta clara para terminal e Starship e um `ACCENT` que funcione nos dois.
 
 ## Terminal
 
@@ -45,3 +46,5 @@ Ao implementar um item, marque-o aqui, documente em [etapas.md](etapas.md) e sig
 *(mova para cá os itens concluídos, com a data)*
 
 - [x] **2026-11-28:** o script não troca mais o shell de login para o zsh. O Bash continua padrão, com o mesmo prompt Starship em ciano.
+- [x] **2026-11-28:** paletas tiradas dos wallpapers de `wlppr/` (`--paleta`, `--listar-paletas`, `tools/extrair-paletas.py`), com o papel de parede aplicado em `picture-uri` e `picture-uri-dark`. Sem `--paleta` o script não mexe mais em cores.
+- [x] **2026-11-28:** modo claro: `--escuro` e `--claro`, com variante clara de cada paleta para terminal e Starship e o véu dos menus seguindo o modo.

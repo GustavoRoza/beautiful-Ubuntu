@@ -30,13 +30,18 @@ O repositório tem um único script, [`setup-ubuntu.sh`](../setup-ubuntu.sh), qu
 
 O backup (etapa 3) vem antes de qualquer mudança de configuração. A etapa 2 só instala pacotes, por isso pode vir antes dele.
 
-Valem na hora: modo escuro, destaque, fontes, luz noturna, dock, Alt+Tab, as configurações do terminal e o prompt (nos terminais abertos depois).
+Valem na hora: modo, destaque, papel de parede, fontes, luz noturna, dock, Alt+Tab, as configurações do terminal e o prompt (nos terminais abertos depois).
 Pedem logout/login: extensões recém-instaladas (no Wayland o Shell não pode ser reiniciado).
 
 ## Modos de uso
 
 ```bash
-./setup-ubuntu.sh                  # aplica tudo
-./setup-ubuntu.sh --restore [DIR]  # restaura um backup (padrão: o primeiro já feito)
+./setup-ubuntu.sh                   # aplica tudo menos cores e papel de parede
+./setup-ubuntu.sh --paleta azul     # também as cores e o wallpaper da paleta azul
+./setup-ubuntu.sh --claro           # modo claro (vale com ou sem --paleta)
+./setup-ubuntu.sh --listar-paletas
+./setup-ubuntu.sh --restore [DIR]   # restaura um backup (padrão: o primeiro já feito)
 ./setup-ubuntu.sh --help
 ```
+
+As paletas vêm de [`tools/extrair-paletas.py`](../tools/extrair-paletas.py), que precisa do Pillow (`python3-pil`). Depois de pôr um wallpaper novo em `wlppr/`, rode `tools/extrair-paletas.py --previa previa.html` para conferir e `tools/extrair-paletas.py --atualizar` para gravar no script.

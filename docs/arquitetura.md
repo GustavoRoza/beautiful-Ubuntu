@@ -4,10 +4,11 @@
 
 | Seção | Conteúdo |
 |---|---|
-| Cabeçalho (linhas 2–8) | uso; **é o texto do `--help`** (`usage()` imprime as linhas 2–8) |
+| Cabeçalho (linhas 2–11) | uso; **é o texto do `--help`** (`usage()` imprime as linhas 2–11) |
 | Comentário de contexto | o que mudou no Ubuntu 26.04/GNOME 50 e foi levado em conta |
 | `Opções` | variáveis de ambiente com padrão (ver [configuracao.md](configuracao.md)) |
-| Constantes | caminhos XDG, UUIDs, `PACKAGES`, `DCONF_PATHS`, marcadores de bloco, IDs de pipeline, paleta |
+| Constantes | caminhos XDG, UUIDs, `PACKAGES`, `DCONF_PATHS`, marcadores de bloco, IDs de pipeline |
+| Paletas | bloco gerado por `tools/extrair-paletas.py` entre `# >>> paletas` e `# <<< paletas <<<`: `PALETAS` e `paleta_dados NOME escuro\|claro`, que define as `P_*` |
 | `Saída` | cores, `step/info/ok/warn/die`, `trap ERR` |
 | `Utilitários` | funções de gsettings, arquivos e backup (abaixo) |
 | `1.` … `11.` | uma função por etapa (ver [etapas.md](etapas.md)) |
@@ -26,6 +27,9 @@
 | `SHELL_VERSION`, `SHELL_MAJOR` | `preflight` | download de extensões, metadata do dock-peek |
 | `BEFORE_SHELL`, `BEFORE_PKGS[]`, `BEFORE_EXTS[]` | `preflight` | backup |
 | `TERM_CHOICE` | `install_packages` | terminal, blur, xdg-terminals |
+| `PALETA`, `MODO_PEDIDO` | `main` (`--paleta`, `--escuro`/`--claro`) | quase todas as etapas: sem paleta, nada de cores |
+| `MODO` | `preflight` (o pedido ou o atual do sistema) | tema GTK, terminal, prompt, véu dos menus |
+| `PAL_BG`, `PAL_FG`, `PAL_CURSOR`, `PAL_SEL`, `PALETTE[]`, `GLASS_VEIL` | `resolve_colors` | temas do Ghostty e do Ptyxis, pipelines do vidro |
 | `BACKUP_DIR` | `make_backup` | `track_file` |
 
 ## Funções utilitárias
@@ -44,6 +48,9 @@
 | `track_file file\|block PATH` | grava o estado anterior no `files.tsv`, uma vez por execução |
 | `pkg_installed`, `apt_has_candidate` | consultas ao dpkg/apt (com `LC_ALL=C`) |
 | `yaru_variant`, `terminal_desktop`, `terminal_wm_class` | mapeamentos |
+| `current_mode` | `escuro` só com `color-scheme 'prefer-dark'`, como o app Configurações |
+| `resolve_colors` | preenche `ACCENT`, `GLASS_TINT` e `CYAN*` com a paleta, só onde vieram vazios do ambiente |
+| `list_palettes` | `--listar-paletas`, com amostras em cor 24 bits num terminal |
 
 Três trechos em Python embutidos (heredoc `<<'PY'`, rodados com `"$SETUP_PYTHON" -I -`): `strv`, `ego_install` e `blur_pipeline`. O Python entra onde o `gsettings` da linha de comando é ruim: listas sem duplicar, variants aninhados (`a{sa{sv}}`) e download e extração seguros.
 
@@ -58,7 +65,9 @@ Três trechos em Python embutidos (heredoc `<<'PY'`, rodados com `"$SETUP_PYTHON
 ## Armadilhas
 
 - **`TOTAL_STEPS=12` é fixo.** Quem adiciona ou remove uma etapa precisa atualizar esse número.
-- **O `--help` são as linhas 2–8 do arquivo.** Mexer no cabeçalho muda a ajuda.
+- **O `--help` são as linhas 2–11 do arquivo.** Mexer no cabeçalho muda a ajuda.
+- **O bloco de paletas é gerado.** Não edite à mão: rode `tools/extrair-paletas.py --atualizar`, que reescreve só o que está entre os marcadores.
+- **Sem `--paleta` não há cores.** Código novo que grave cor (gsettings ou arquivo) precisa ficar atrás de `[[ -n $PALETA ]]` ou de uma variável de ambiente explícita.
 - **`DCONF_PATHS`:** uma chave gravada fora desses caminhos não é desfeita pelo `--restore`.
 - **Ordem:** toda etapa que altera configuração precisa vir **depois** de `make_backup`. Antes dele só ficam o `preflight` e a instalação de pacotes.
 - **`pipefail` + SIGPIPE:** `cmd | grep -q` pode falhar à toa, porque o `grep` fecha o pipe e o `cmd` morre. Use `fc-list -q` e um `awk` sem `exit`, como o script já faz.
@@ -86,4 +95,5 @@ Três trechos em Python embutidos (heredoc `<<'PY'`, rodados com `"$SETUP_PYTHON
 - O ideal é rodar numa **VM com Ubuntu 26.04**: o script altera a sessão de verdade, usa `sudo` e troca o shell de login.
 - Rode **duas vezes**. Na segunda, os arquivos devem aparecer como "(sem mudanças)" e nenhum aviso novo deve surgir.
 - Teste `--restore` e confira se dconf, dotfiles, extensões e shell voltaram ao que eram.
-- Teste as variações que mudam o caminho do código: `TERMINAL_APP=ptyxis`, `DOCK_PEEK_MS=0`, `TERMINAL_BLUR=0`, `USE_LOCATION=0`, `GLASS_TINT=#rrggbb`.
+- Teste as variações que mudam o caminho do código: sem `--paleta`, `--paleta NOME` com `--escuro` e com `--claro`, `--escuro`/`--claro` sem paleta, `TERMINAL_APP=ptyxis`, `DOCK_PEEK_MS=0`, `TERMINAL_BLUR=0`, `USE_LOCATION=0`, `GLASS_TINT=#rrggbb`.
+- Paletas: `tools/extrair-paletas.py` mostra a tabela de contraste de cada variante e `--previa ARQ.html` gera uma prévia com o prompt simulado.

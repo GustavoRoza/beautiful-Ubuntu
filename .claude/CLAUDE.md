@@ -2,7 +2,7 @@
 
 ## O que é
 
-Um único script Bash, `setup-ubuntu.sh`, que personaliza o **Ubuntu 26.04 LTS (GNOME 50, Wayland)**: modo escuro com destaque nativo, fontes Inter e Hack, vidro do Blur my Shell, dock, Alt+Tab por área, clipboard, luz noturna, Ghostty/Ptyxis em ciano e prompt Starship no Bash.
+Um único script Bash, `setup-ubuntu.sh`, que personaliza o **Ubuntu 26.04 LTS (GNOME 50, Wayland)**: fontes Inter e Hack, vidro do Blur my Shell, dock, Alt+Tab por área, clipboard e luz noturna. Com `--paleta NOME`, aplica as cores de um wallpaper de `wlppr/` (destaque nativo, Ghostty/Ptyxis, prompt Starship, tom do vidro) e o próprio wallpaper; `--escuro`/`--claro` escolhem o modo. Sem `--paleta`, não mexe em cores nem no papel de parede.
 **Objetivo:** melhorar o script aos poucos para deixar o Ubuntu cada vez mais bonito. As ideias estão em `docs/roadmap.md`.
 
 ## Idioma
@@ -12,6 +12,8 @@ Comentários, mensagens do script, documentação e commits em **português do B
 ## Mapa
 
 - `setup-ubuntu.sh`: arquivo único, com uma função por etapa (12 etapas chamadas por `main()`).
+- `tools/extrair-paletas.py`: tira as paletas (variantes escura e clara) dos wallpapers de `wlppr/` e grava o bloco entre `# >>> paletas` e `# <<< paletas <<<` do script (`--atualizar`). Precisa do Pillow; o script não. Esse bloco não se edita à mão.
+- `wlppr/`: os wallpapers, um por paleta.
 - `docs/`: `etapas.md` (o que cada etapa faz), `configuracao.md` (variáveis de ambiente), `extensoes.md`, `backup-e-restauracao.md`, `arquitetura.md` (funções utilitárias, armadilhas, checklist de etapa nova), `decisoes.md` (o porquê das escolhas), `roadmap.md`.
 
 ## Regras ao mexer no script
@@ -20,7 +22,8 @@ Comentários, mensagens do script, documentação e commits em **português do B
 - Chave nova fora de `DCONF_PATHS`: acrescente o caminho, senão o `--restore` não a desfaz.
 - Arquivos: `write_managed` quando o arquivo é todo do script, `upsert_block` quando o arquivo é do usuário (dotfiles).
 - Etapas que alteram configuração vêm depois de `make_backup`. Ao adicionar ou remover uma etapa, atualize `TOTAL_STEPS`.
-- As linhas 2–8 do script são o texto do `--help`.
+- As linhas 2–11 do script são o texto do `--help`.
+- Cor só com `--paleta` (ou com uma variável de ambiente explícita): sem paleta, o script não grava cor nem papel de parede.
 - Mantenha o script idempotente, tolerante a versões (avisar e seguir) e restrito a repositórios oficiais (APT do Ubuntu + extensions.gnome.org).
 - Antes de reverter uma escolha existente, leia `docs/decisoes.md`.
 - **O shell de login não é alterado:** o usuário quer o Bash de sempre. Mudanças de visual do shell vão no bloco do `~/.bashrc`, nunca num `chsh` para outro shell.
@@ -31,5 +34,6 @@ Comentários, mensagens do script, documentação e commits em **português do B
 
 ## Testes
 
-- `bash -n setup-ubuntu.sh` e `shellcheck setup-ubuntu.sh` (o shellcheck não estava instalado em 2026-11-28).
+- `bash -n setup-ubuntu.sh` e `shellcheck -s bash -S style setup-ubuntu.sh` (shellcheck 0.9.0 instalado em 2026-11-28).
+- A máquina de desenvolvimento é Zorin OS 18.1 com GNOME 46, não Ubuntu 26.04: chaves como `accent-color` não existem nela, e o Starship não está no APT dela.
 - **Não rode o script na sessão do usuário sem pedir.** Ele muda o desktop de verdade, usa `sudo` e troca o shell de login. O ideal é testar numa VM.

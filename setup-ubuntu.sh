@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # setup-ubuntu.sh — personaliza o Ubuntu 26.04 LTS (GNOME 50, Wayland) em lote.
 #
-#   ./setup-ubuntu.sh                  aplica tudo (idempotente: pode rodar de novo)
-#   ./setup-ubuntu.sh --restore [DIR]  volta a um backup (padrão: o primeiro já feito)
+#   ./setup-ubuntu.sh                   aplica tudo menos cores e papel de parede (idempotente)
+#   ./setup-ubuntu.sh --paleta NOME     também as cores, o prompt e o papel de parede da paleta
+#   ./setup-ubuntu.sh --escuro|--claro  troca o modo do sistema (com ou sem --paleta)
+#   ./setup-ubuntu.sh --listar-paletas  mostra as paletas disponíveis
+#   ./setup-ubuntu.sh --restore [DIR]   volta a um backup (padrão: o primeiro já feito)
 #   ./setup-ubuntu.sh --help
 #
-# Ajustes por variável de ambiente, ex.: TERMINAL_APP=ptyxis DOCK_ICON_SIZE=36 ./setup-ubuntu.sh
+# Ajustes por variável de ambiente, ex.: TERMINAL_APP=ptyxis ./setup-ubuntu.sh --paleta azul
 #
 # O que mudou nas versões recentes e foi levado em conta:
 #  - GNOME 50 é só Wayland: não dá para reiniciar o Shell (Alt+F2 r), então extensões
@@ -27,18 +30,19 @@ set -Eeuo pipefail
 
 # --- Opções ---
 : "${TERMINAL_APP:=auto}"          # auto | ghostty | ptyxis
-: "${ACCENT:=teal}"                # blue teal green yellow orange red pink purple slate brown
+: "${ACCENT:=}"                    # blue teal green yellow orange red pink purple slate brown (vazio: o da paleta ou nenhum)
 : "${UI_FONT:=Inter 11}"            # interface, documentos e títulos de janela
 : "${MONO_FONT:=Hack 11}"           # monoespaçada do sistema e do terminal
-: "${CYAN:=#67e8f9}"               # $ do prompt, cursor e ciano do terminal (comandos digitados)
-: "${CYAN_USER:=#2563eb}"          # usuário@máquina no prompt (azul)
-: "${CYAN_LIGHT:=#a5f3fc}"         # tom mais claro: pasta atual e ciano brilhante do terminal
-: "${CYAN_BRANCH:=#39ff14}"        # branch do git no prompt (verde neon)
+# Cores do prompt: só valem com --paleta e, vazias, vêm dela
+: "${CYAN:=}"                      # $ do prompt e cursor (primária)
+: "${CYAN_USER:=}"                 # usuário@máquina (secundária)
+: "${CYAN_LIGHT:=}"                # pasta atual (a primária mais clara; no modo claro, mais escura)
+: "${CYAN_BRANCH:=}"               # branch do git (acento)
 : "${TERMINAL_OPACITY:=0.88}"
 : "${TERMINAL_BLUR:=1}"            # blur atrás do terminal (Blur my Shell › Aplicativos)
 : "${DOCK_ICON_SIZE:=40}"
 : "${GLASS_BLUR:=10}"               # desfoque do vidro da dock e do painel (0 = transparente, 48 = fosco)
-: "${GLASS_TINT:=}"                 # cor opcional no vidro da dock e do painel, ex.: #06b6d4 (vazio = só blur)
+: "${GLASS_TINT:=}"                 # tom do vidro da dock e do painel, ex.: #06b6d4 (vazio: o da paleta ou só blur)
 : "${DOCK_PEEK_MS:=1500}"          # ao trocar de área de trabalho a dock aparece por X ms (0 = não)
 : "${NIGHT_LIGHT_TEMP:=3500}"      # Kelvin; o padrão do GNOME (2700) é bem alaranjado
 : "${USE_LOCATION:=1}"             # localização com precisão de cidade, para o pôr/nascer do sol
@@ -50,6 +54,8 @@ readonly DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 readonly EXT_DIR="$DATA_HOME/gnome-shell/extensions"
 readonly BACKUP_ROOT="$HOME/setup-ubuntu-backup"
 readonly USER_NAME="${USER:-$(id -un)}"
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+readonly SCRIPT_DIR WALLPAPER_DIR="$DATA_HOME/backgrounds"
 readonly EXT_BLUR=blur-my-shell@aunetx
 readonly EXT_CLIP=clipboard-indicator@tudmotu.com
 readonly EXT_TILE=tilingshell@ferrarodomenico.com
@@ -57,23 +63,92 @@ readonly EXT_UBUNTU_TILING=tiling-assistant@ubuntu.com
 readonly EXT_PEEK=dock-peek@setup-ubuntu     # extensão local, gerada pelo script
 readonly EXTENSIONS=("$EXT_BLUR" "$EXT_CLIP")
 readonly RETIRED_EXTENSIONS=("$EXT_TILE")   # instaladas por versões anteriores do script
-readonly PACKAGES=(starship fonts-inter fonts-hack
-                   gnome-shell-extension-prefs python3-gi dconf-cli libglib2.0-bin)
+readonly PACKAGES=(fonts-inter fonts-hack gnome-shell-extension-prefs python3-gi dconf-cli libglib2.0-bin)
 # Caminhos do dconf que o script altera (salvos à parte para a restauração)
 readonly DCONF_PATHS=(/org/gnome/desktop/interface/ /org/gnome/desktop/wm/preferences/
                       /org/gnome/desktop/peripherals/touchpad/ /org/gnome/mutter/
                       /org/gnome/settings-daemon/plugins/color/ /org/gnome/system/location/
-                      /org/gnome/shell/ /org/gnome/Ptyxis/)
+                      /org/gnome/shell/ /org/gnome/Ptyxis/ /org/gnome/desktop/background/)
 readonly BLOCK_BEGIN="# >>> setup-ubuntu >>>"
 readonly BLOCK_END="# <<< setup-ubuntu <<<"
 readonly BLUR_PIPELINE=pipeline_setup_glass
 readonly BLUR_PIPELINE_DOCK=pipeline_setup_glass_dock
 readonly BLUR_PIPELINE_POPUP=pipeline_setup_glass_popup
 
-# Paleta escura em tons de ciano (Ghostty e Ptyxis). Contraste do texto ≈ 14:1.
-readonly PAL_BG='#0b1519' PAL_FG='#d3e8ed' PAL_CURSOR="$CYAN" PAL_SEL='#16505c'
-readonly PALETTE=('#152229' '#f0717a' '#4fd6a5' '#e8c27c' '#5aa9f2' '#c59ff2' "$CYAN" '#c2d5db'
-                  '#5a7884' '#ff8f97' '#7cefc2' '#f6d892' '#86c5ff' '#dbbbff' "$CYAN_LIGHT" '#eef8fa')
+# Escolhas da linha de comando e cores resolvidas (main e resolve_colors preenchem)
+PALETA="" MODO_PEDIDO="" MODO=""
+GLASS_VEIL="" PAL_BG="" PAL_FG="" PAL_CURSOR="" PAL_SEL="" PALETTE=()
+
+# Uma paleta por wallpaper de wlppr/, com variante escura e clara, contraste já conferido.
+# Para regenerar depois de adicionar wallpapers: tools/extrair-paletas.py --atualizar
+# >>> paletas (geradas por tools/extrair-paletas.py; não edite à mão) >>>
+readonly PALETAS=(amarelo azul ciano verde vermelho)
+paleta_dados() {  # paleta_dados NOME escuro|claro: define P_* com as cores já calculadas
+  case $1:$2 in
+    amarelo:escuro)
+      P_WALLPAPER=wallpaper_ubuntu_8k_amarelo_violeta.png P_ACCENT=yellow P_VIDRO='#f2cd25'
+      P_FUNDO='#1e0642' P_SUPERFICIE='#6518ad' P_PRIMARIA='#f2cd25' P_SECUNDARIA='#8c23e7'
+      P_ACENTO='#ee4eaf' P_TEXTO='#e5e2f1' P_PASTA='#ffe88e'
+      P_ANSI=('#2c1753' '#f07079' '#4fd6a5' '#f2cd25' '#5baaf4' '#a46fe9' '#66e6f7' '#d1cfdd'
+              '#817c96' '#fe8f94' '#83edc2' '#ffe687' '#86c4ff' '#b68bf4' '#a6f4ff' '#f5f4fc') ;;
+    amarelo:claro)
+      P_WALLPAPER=wallpaper_ubuntu_8k_amarelo_violeta.png P_ACCENT=yellow P_VIDRO='#f2cd25'
+      P_FUNDO='#f7f5fe' P_SUPERFICIE='#deceff' P_PRIMARIA='#a78c00' P_SECUNDARIA='#8512de'
+      P_ACENTO='#cc2992' P_TEXTO='#272336' P_PASTA='#856f00'
+      P_ANSI=('#342f44' '#c04652' '#00815d' '#846f00' '#1f74b9' '#7a43ba' '#007d8a' '#cbc9d4'
+              '#726f7f' '#ac3242' '#006d4e' '#715e00' '#0062a5' '#6930a6' '#006a75' '#e8e7ee') ;;
+    azul:escuro)
+      P_WALLPAPER=wallpaper_ubuntu_8k_azul_ambar.png P_ACCENT=blue P_VIDRO='#364ee8'
+      P_FUNDO='#19073b' P_SUPERFICIE='#271d95' P_PRIMARIA='#364ee8' P_SECUNDARIA='#e88d26'
+      P_ACENTO='#cb6ed3' P_TEXTO='#e4e2f1' P_PASTA='#a3bbff'
+      P_ANSI=('#26174b' '#f07079' '#4fd6a5' '#e88d26' '#6385fc' '#cb6ed3' '#66e6f7' '#d1cfdd'
+              '#7f7b95' '#fe8f94' '#83edc2' '#f7a85d' '#809fff' '#db8ce2' '#a6f4ff' '#f5f4fc') ;;
+    azul:claro)
+      P_WALLPAPER=wallpaper_ubuntu_8k_azul_ambar.png P_ACCENT=blue P_VIDRO='#364ee8'
+      P_FUNDO='#f7f5fe' P_SUPERFICIE='#cbd5ff' P_PRIMARIA='#2632ce' P_SECUNDARIA='#cf7800'
+      P_ACENTO='#a74caf' P_TEXTO='#272435' P_PASTA='#171e94'
+      P_ANSI=('#333042' '#c04652' '#00815d' '#a65f00' '#2c42b2' '#a74caf' '#007d8a' '#cac9d4'
+              '#716f7f' '#ac3242' '#006d4e' '#8e5100' '#1f2e9f' '#94399c' '#006a75' '#e8e7ee') ;;
+    ciano:escuro)
+      P_WALLPAPER=wallpaper_ubuntu_8k_ciano.png P_ACCENT=teal P_VIDRO='#08c2b6'
+      P_FUNDO='#100855' P_SUPERFICIE='#055b76' P_PRIMARIA='#08c2b6' P_SECUNDARIA='#b62882'
+      P_ACENTO='#5da2d8' P_TEXTO='#e0e4f2' P_PASTA='#79ddd3'
+      P_ANSI=('#1b1c68' '#f07079' '#4fd6a5' '#e7c17c' '#5da2d8' '#d959a4' '#08c2b6' '#cdd0df'
+              '#7a809a' '#fe8f94' '#83edc2' '#f7d69b' '#7eb8e6' '#e879b7' '#5fd6ca' '#f3f5fd') ;;
+    ciano:claro)
+      P_WALLPAPER=wallpaper_ubuntu_8k_ciano.png P_ACCENT=teal P_VIDRO='#08c2b6'
+      P_FUNDO='#f4f6ff' P_SUPERFICIE='#a6e2fc' P_PRIMARIA='#009f95' P_SECUNDARIA='#a50f73'
+      P_ACENTO='#2f76a9' P_TEXTO='#20253a' P_PASTA='#007e76'
+      P_ANSI=('#2c3147' '#c24754' '#00815d' '#8e6b23' '#2f76a9' '#a02072' '#007e76' '#c7cad5'
+              '#6b6f7f' '#ae3443' '#006d4e' '#7c5a08' '#196496' '#8c0060' '#006b64' '#e6e7ef') ;;
+    verde:escuro)
+      P_WALLPAPER=wallpaper_ubuntu_8k_verde_magenta.png P_ACCENT=green P_VIDRO='#00d270'
+      P_FUNDO='#0e104c' P_SUPERFICIE='#056b5c' P_PRIMARIA='#00d270' P_SECUNDARIA='#b72193'
+      P_ACENTO='#9b86f5' P_TEXTO='#e0e4f2' P_PASTA='#7deca1'
+      P_ANSI=('#1a215e' '#f07079' '#33cf76' '#e7c17c' '#5baaf4' '#d35bb1' '#66e6f7' '#ccd0df'
+              '#79819a' '#fe8f94' '#6ee295' '#f7d69b' '#86c4ff' '#e27bc2' '#a6f4ff' '#f2f5fd') ;;
+    verde:claro)
+      P_WALLPAPER=wallpaper_ubuntu_8k_verde_magenta.png P_ACCENT=green P_VIDRO='#00d270'
+      P_FUNDO='#f4f6ff' P_SUPERFICIE='#a5e7d8' P_PRIMARIA='#00a355' P_SECUNDARIA='#ac108a'
+      P_ACENTO='#7660cb' P_TEXTO='#202539' P_PASTA='#008042'
+      P_ANSI=('#2c3246' '#c24754' '#008142' '#8e6b23' '#2175bb' '#a32c85' '#007d8a' '#c7cad5'
+              '#6c7181' '#ae3443' '#006d37' '#7c5a08' '#0163a7' '#8f1473' '#006a75' '#e5e8ef') ;;
+    vermelho:escuro)
+      P_WALLPAPER=wallpaper_ubuntu_8k_vermelho_dourado.png P_ACCENT=red P_VIDRO='#e8081b'
+      P_FUNDO='#2c040e' P_SUPERFICIE='#9a0a1b' P_PRIMARIA='#e8081b' P_SECUNDARIA='#d79d1f'
+      P_ACENTO='#f87301' P_TEXTO='#f2dfe1' P_PASTA='#ffa196'
+      P_ANSI=('#3d131b' '#e8594f' '#4fd6a5' '#d79d1f' '#5baaf4' '#c6a0f3' '#66e6f7' '#deccce'
+              '#957579' '#f57a6f' '#83edc2' '#e7b55b' '#86c4ff' '#d9bbff' '#a6f4ff' '#fcf2f3') ;;
+    vermelho:claro)
+      P_WALLPAPER=wallpaper_ubuntu_8k_vermelho_dourado.png P_ACCENT=red P_VIDRO='#e8081b'
+      P_FUNDO='#fdf4f5' P_SUPERFICIE='#ffc8c3' P_PRIMARIA='#e8081b' P_SECUNDARIA='#ba8500'
+      P_ACENTO='#b65200' P_TEXTO='#312224' P_PASTA='#b21218'
+      P_ANSI=('#3e2e30' '#cc3e37' '#00815d' '#946900' '#1f74b9' '#8560ae' '#007d8a' '#d4c7c8'
+              '#7f6c6e' '#b72725' '#006d4e' '#7e5900' '#0062a5' '#734f9b' '#006a75' '#eee5e6') ;;
+    *) return 1 ;;
+  esac
+}
+# <<< paletas <<<
 
 # --- Saída ---
 if [[ -t 1 ]]; then
@@ -218,6 +293,45 @@ yaru_variant() {  # mesmo mapeamento accent → Yaru usado pelo libadwaita do Ub
 terminal_desktop() { [[ $TERM_CHOICE == ghostty ]] && echo com.mitchellh.ghostty.desktop || echo org.gnome.Ptyxis.desktop; }
 terminal_wm_class() { [[ $TERM_CHOICE == ghostty ]] && echo com.mitchellh.ghostty || echo org.gnome.Ptyxis; }
 
+# Paletas
+current_mode() {  # como o app Configurações: escuro só com prefer-dark
+  if [[ $(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null) == "'prefer-dark'" ]]; then
+    echo escuro
+  else
+    echo claro
+  fi
+}
+list_palettes() {
+  local nome cor
+  printf 'Paletas (--paleta NOME; --escuro ou --claro escolhem a variante):\n'
+  for nome in "${PALETAS[@]}"; do
+    paleta_dados "$nome" escuro
+    printf '  %s%-9s%s ' "$C_B" "$nome" "$C_0"
+    for cor in "$P_FUNDO" "$P_SUPERFICIE" "$P_PRIMARIA" "$P_SECUNDARIA" "$P_ACENTO"; do
+      if [[ -t 1 ]]; then
+        printf '\e[48;2;%d;%d;%dm   \e[0m' "0x${cor:1:2}" "0x${cor:3:2}" "0x${cor:5:2}"
+      else
+        printf '%s ' "$cor"
+      fi
+    done
+    printf '  %s\n' "$P_WALLPAPER"
+  done
+}
+resolve_colors() {  # a paleta preenche só o que não veio do ambiente
+  local c
+  if [[ -z $PALETA ]]; then
+    for c in CYAN CYAN_USER CYAN_LIGHT CYAN_BRANCH; do
+      [[ -z ${!c} ]] || warn "$c só vale com --paleta (ignorada)"
+    done
+    return 0
+  fi
+  paleta_dados "$PALETA" "$MODO" || die "Paleta inexistente: $PALETA"
+  : "${ACCENT:=$P_ACCENT}" "${GLASS_TINT:=$P_VIDRO}"
+  : "${CYAN:=$P_PRIMARIA}" "${CYAN_USER:=$P_SECUNDARIA}" "${CYAN_LIGHT:=$P_PASTA}" "${CYAN_BRANCH:=$P_ACENTO}"
+  GLASS_VEIL=$P_FUNDO PAL_BG=$P_FUNDO PAL_FG=$P_TEXTO PAL_CURSOR=$CYAN PAL_SEL=$P_SUPERFICIE
+  PALETTE=("${P_ANSI[@]}")
+}
+
 # --- 1. Verificações ---
 preflight() {
   step "Verificando o ambiente"
@@ -229,13 +343,17 @@ preflight() {
     command -v "$c" >/dev/null || die "Comando necessário não encontrado: $c"
   done
   case $TERMINAL_APP in auto | ghostty | ptyxis) ;; *) die "TERMINAL_APP deve ser auto, ghostty ou ptyxis";; esac
-  yaru_variant "$ACCENT" >/dev/null || die "ACCENT inválido: $ACCENT"
+  MODO=${MODO_PEDIDO:-$(current_mode)}
+  resolve_colors
+  [[ -z $ACCENT ]] || yaru_variant "$ACCENT" >/dev/null || die "ACCENT inválido: $ACCENT"
   [[ $DOCK_PEEK_MS =~ ^[0-9]+$ ]] || die "DOCK_PEEK_MS deve ser um número de milissegundos"
   if [[ ! $GLASS_BLUR =~ ^[0-9]+$ ]] || (( GLASS_BLUR > 48 )); then die "GLASS_BLUR deve ser um número de 0 a 48"; fi
   [[ -z $GLASS_TINT || $GLASS_TINT =~ ^#[0-9A-Fa-f]{6}$ ]] || die "GLASS_TINT deve ser vazio ou uma cor #rrggbb (recebi '$GLASS_TINT')"
-  for c in CYAN CYAN_USER CYAN_LIGHT CYAN_BRANCH; do
-    [[ ${!c} =~ ^#[0-9A-Fa-f]{6}$ ]] || die "$c deve ser uma cor no formato #rrggbb (recebi '${!c}')"
-  done
+  if [[ -n $PALETA ]]; then
+    for c in CYAN CYAN_USER CYAN_LIGHT CYAN_BRANCH; do
+      [[ ${!c} =~ ^#[0-9A-Fa-f]{6}$ ]] || die "$c deve ser uma cor no formato #rrggbb (recebi '${!c}')"
+    done
+  fi
 
   local os_id="" os_ver=""
   if [[ -r /etc/os-release ]]; then
@@ -254,6 +372,7 @@ preflight() {
   SHELL_MAJOR=${SHELL_VERSION%%.*}
   [[ $SHELL_MAJOR =~ ^[0-9]+$ ]] || die "Não consegui ler a versão do GNOME Shell."
   info "Ubuntu ${os_ver:-?} · GNOME Shell $SHELL_VERSION · sessão ${XDG_SESSION_TYPE:-?}"
+  info "Paleta: ${PALETA:-nenhuma (cores e papel de parede ficam como estão)} · modo $MODO${MODO_PEDIDO:+ (pedido)}"
   [[ ${XDG_SESSION_TYPE:-} == wayland ]] || warn "Sessão não é Wayland; o script foi testado para Wayland."
   (( SHELL_MAJOR >= 47 )) || warn "GNOME < 47 não tem accent-color nativo: só o tema Yaru será trocado."
   (( SHELL_MAJOR >= 49 )) && info "GNOME $SHELL_MAJOR não tem sessão X11: extensões novas exigem logout/login."
@@ -262,7 +381,7 @@ preflight() {
   BEFORE_SHELL=$(login_shell)
   BEFORE_PKGS=() BEFORE_EXTS=()
   local p d
-  for p in "${PACKAGES[@]}" ghostty; do pkg_installed "$p" && BEFORE_PKGS+=("$p"); done
+  for p in "${PACKAGES[@]}" starship ghostty; do pkg_installed "$p" && BEFORE_PKGS+=("$p"); done
   for d in "$EXT_DIR"/*/; do [[ -d $d ]] && BEFORE_EXTS+=("$(basename "$d")"); done
   ok "Ambiente compatível"
 }
@@ -277,6 +396,7 @@ ensure_universe() {
 install_packages() {
   step "Pacotes do sistema (APT oficial)"
   local want=("${PACKAGES[@]}") missing=() installable=() p
+  if [[ -n $PALETA ]]; then want+=(starship); fi   # o prompt só é configurado com uma paleta
   [[ $TERMINAL_APP == ptyxis ]] || want+=(ghostty)
   for p in "${want[@]}"; do pkg_installed "$p" || missing+=("$p"); done
 
@@ -344,27 +464,61 @@ EOF
 }
 
 # --- 4. Aparência ---
+apply_wallpaper() {  # o wallpaper da paleta, copiado para fora do repositório
+  [[ -n $PALETA ]] || return 0
+  local src=$SCRIPT_DIR/wlppr/$P_WALLPAPER dest=$WALLPAPER_DIR/$P_WALLPAPER uri
+  if [[ ! -f $src ]]; then
+    warn "Wallpaper da paleta não encontrado em $(tildify "$src"); papel de parede mantido"
+    return 0
+  fi
+  write_managed "$dest" <"$src"
+  uri=$("$SETUP_PYTHON" -I -c 'import pathlib, sys; print(pathlib.Path(sys.argv[1]).as_uri())' "$dest")
+  gset org.gnome.desktop.background picture-uri "'$uri'"
+  gset org.gnome.desktop.background picture-uri-dark "'$uri'"
+  ok "Papel de parede: $P_WALLPAPER (modos claro e escuro)"
+  APPLIED+=("Papel de parede da paleta $PALETA")
+}
 apply_appearance() {
-  step "Aparência: modo escuro, destaque '$ACCENT' e fontes"
-  local iface=org.gnome.desktop.interface variant theme icons
-  gset $iface color-scheme "'prefer-dark'"
-  gset $iface accent-color "'$ACCENT'"
-  variant=$(yaru_variant "$ACCENT")
-  theme="Yaru${variant:+-$variant}-dark"
-  if [[ -d /usr/share/themes/$theme ]]; then
-    gset $iface gtk-theme "'$theme'"
+  step "Aparência: modo, destaque, papel de parede e fontes"
+  local iface=org.gnome.desktop.interface suffix="" scheme=default variant theme="" cur icons
+  if [[ $MODO == escuro ]]; then suffix=-dark scheme=prefer-dark; fi
+  if [[ -n $MODO_PEDIDO ]]; then
+    gset $iface color-scheme "'$scheme'"
+    ok "Modo $MODO ($scheme)"
+    APPLIED+=("Modo $MODO")
+  fi
+  if [[ -n $ACCENT ]]; then
+    gset $iface accent-color "'$ACCENT'"
+    variant=$(yaru_variant "$ACCENT")
+    theme="Yaru${variant:+-$variant}$suffix"
+  elif [[ -n $MODO_PEDIDO ]]; then
+    # Sem destaque escolhido, o tema Yaru atual só troca para a variante do modo
+    cur=$(gsettings get $iface gtk-theme | tr -d "'")
+    if [[ $cur == Yaru* ]]; then theme=${cur%-dark}$suffix; else info "Tema GTK próprio mantido: $cur"; fi
   else
-    warn "Tema $theme não encontrado; apps GTK3 ficam com o tema atual"
+    info "Sem --paleta, ACCENT, --escuro ou --claro: modo, destaque e tema ficam como estão"
   fi
-  icons=$(gsettings get $iface icon-theme | tr -d "'")
-  if [[ $icons == Yaru* && -d /usr/share/icons/$theme ]]; then
-    gset $iface icon-theme "'$theme'"
-  elif [[ $icons != Yaru* ]]; then
-    info "Tema de ícones próprio mantido: $icons"
+  if [[ -n $theme ]]; then
+    if [[ -d /usr/share/themes/$theme ]]; then
+      gset $iface gtk-theme "'$theme'"
+    else
+      warn "Tema $theme não encontrado; apps GTK3 ficam com o tema atual"
+    fi
+    icons=$(gsettings get $iface icon-theme | tr -d "'")
+    if [[ $icons == Yaru* && -d /usr/share/icons/$theme ]]; then
+      gset $iface icon-theme "'$theme'"
+    elif [[ $icons != Yaru* ]]; then
+      info "Tema de ícones próprio mantido: $icons"
+    fi
+    if [[ -n $ACCENT ]]; then
+      ok "GTK4/libadwaita e Shell: accent-color '$ACCENT' · GTK3 e ícones: $theme"
+      APPLIED+=("Destaque $ACCENT nativo; GTK3/ícones: $theme")
+    else
+      ok "GTK3 e ícones: $theme"
+      APPLIED+=("GTK3/ícones: $theme")
+    fi
   fi
-  ok "GTK4/libadwaita e Shell: accent-color '$ACCENT' · GTK3 e ícones: $theme"
-
-  APPLIED+=("Modo escuro + destaque $ACCENT nativo (GTK3/ícones: $theme)")
+  apply_wallpaper
 
   # Fontes. "fc-list -q" em vez de "fc-list | grep -q": com pipefail o grep -q fecha o pipe
   # cedo, o fc-list morre de SIGPIPE e a fonte instalada parece ausente.
@@ -664,12 +818,12 @@ install_extensions() {
 
 # --- 9. Configuração das extensões ---
 blur_pipeline() {  # cria/atualiza os pipelines "Vidro" sem mexer nos outros pipelines do usuário
-  "$SETUP_PYTHON" -I - "$1" "$BLUR_PIPELINE" "$BLUR_PIPELINE_DOCK" "$BLUR_PIPELINE_POPUP" "$GLASS_TINT" "$GLASS_BLUR" "$(blur_has refraction && echo 1)" <<'PY'
+  "$SETUP_PYTHON" -I - "$1" "$BLUR_PIPELINE" "$BLUR_PIPELINE_DOCK" "$BLUR_PIPELINE_POPUP" "$GLASS_TINT" "$GLASS_BLUR" "$(blur_has refraction && echo 1)" "$GLASS_VEIL" "$MODO" <<'PY'
 import sys
 import gi
 gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib
-schemadir, pid, pid_dock, pid_popup, tint, glass_blur, has_refraction = sys.argv[1:8]
+schemadir, pid, pid_dock, pid_popup, tint, glass_blur, has_refraction, veil, modo = sys.argv[1:10]
 src = Gio.SettingsSchemaSource.new_from_directory(schemadir, Gio.SettingsSchemaSource.get_default(), False)
 schema = src.lookup("org.gnome.shell.extensions.blur-my-shell", False)
 if schema is None or not schema.has_key("pipelines"):
@@ -685,50 +839,63 @@ def effect(kind, eid, **params):
     return V("a{sv}", {"type": V("s", kind), "id": V("s", eid),
                        "params": V("a{sv}", {k: pack(v) for k, v in params.items()})})
 
-# Fosco claro para o que ocupa a tela toda (visão geral, bloqueio, captura, terminal)
-glass = {
-    "name": V("s", "Vidro fosco (setup-ubuntu)"),
-    "effects": V("av", [
-        effect("dual_kawase_blur", "setup_glass_blur", unscaled_radius=40, brightness=0.85),
-        effect("luminosity", "setup_glass_vibrancy", saturation_multiplicator=1.2),
-        effect("noise", "setup_glass_grain", noise=0.03, lightness=0.5),
-    ]),
-}
+def rgb(x):
+    return tuple(int(x[i:i + 2], 16) / 255 for i in (1, 3, 5))
+
+# Fosco claro para o que ocupa a tela toda (visão geral, bloqueio, captura, terminal); com uma
+# paleta, um véu de 10% do fundo dela puxa tudo para a mesma cor
+glass_effects = [effect("dual_kawase_blur", "setup_glass_blur", unscaled_radius=40, brightness=0.85)]
+if veil:
+    glass_effects.append(effect("color", "setup_glass_veil", color=rgb(veil) + (0.10,), blend_mode=0))
+glass_effects += [
+    effect("luminosity", "setup_glass_vibrancy", saturation_multiplicator=1.2),
+    effect("noise", "setup_glass_grain", noise=0.03, lightness=0.5),
+]
+glass = {"name": V("s", "Vidro fosco (setup-ubuntu)"), "effects": V("av", glass_effects)}
 # Dock e painel: vidro claro no estilo Liquid Glass do iOS (efeito "refraction" do Blur my Shell:
 # bordas que curvam o fundo, brilho nas bordas e um véu leitoso), sem escurecer o que está atrás
-rgb = tuple(int(tint[i:i + 2], 16) / 255 for i in (1, 3, 5)) if tint else (1.0, 1.0, 1.0)
+tint_rgb = rgb(tint) if tint else (1.0, 1.0, 1.0)
 if has_refraction:
     dock_effects = [
         effect("luminosity", "setup_dock_vibrancy", saturation_multiplicator=1.15),
         effect("refraction", "setup_dock_liquid", blur_radius=float(glass_blur), tint=0.25 if tint else 0.12,
-               tint_color=rgb + (1.0,), shadow=0.12),
+               tint_color=tint_rgb + (1.0,), shadow=0.12),
         effect("noise", "setup_dock_grain", noise=0.03, lightness=0.5),
     ]
 else:  # Blur my Shell sem o efeito: blur claro, sem escurecer
     dock_effects = [
         effect("dual_kawase_blur", "setup_dock_blur", unscaled_radius=max(int(glass_blur), 1) * 2, brightness=1.0),
         effect("luminosity", "setup_dock_vibrancy", saturation_multiplicator=1.15),
-        effect("color", "setup_dock_tint", color=rgb + (0.25 if tint else 0.12,), blend_mode=0),
+        effect("color", "setup_dock_tint", color=tint_rgb + (0.25 if tint else 0.12,), blend_mode=0),
         effect("noise", "setup_dock_grain", noise=0.03, lightness=0.5),
     ]
 glass_dock = {"name": V("s", "Liquid Glass claro (setup-ubuntu)"), "effects": V("av", dock_effects)}
 
-# Menus, notificações e afins: o mesmo vidro, com véu escuro (como o material escuro do macOS/iOS)
-# para o texto branco continuar legível sobre janelas claras
-dark = (0.11, 0.11, 0.12)
+# Menus, notificações e afins: o mesmo vidro, com um véu na cor do Shell para o texto continuar
+# legível sobre janelas claras. No modo escuro o Shell usa texto branco e o véu é escuro (como o
+# material escuro do macOS/iOS); no claro o texto é escuro e o véu, claro. Com paleta, o véu é o
+# fundo dela
+claro = modo == "claro"
+if claro:
+    popup_veil, strength = rgb(veil) if veil else (0.96, 0.96, 0.97), 0.55
+else:
+    popup_veil, strength = rgb(veil) if veil else (0.11, 0.11, 0.12), 0.38
 if has_refraction:
     popup_effects = [
         effect("luminosity", "setup_popup_vibrancy", saturation_multiplicator=1.2),
-        effect("refraction", "setup_popup_liquid", blur_radius=18.0, tint=0.38, tint_color=dark + (1.0,), shadow=0.12),
+        effect("refraction", "setup_popup_liquid", blur_radius=18.0, tint=strength, tint_color=popup_veil + (1.0,), shadow=0.12),
         effect("noise", "setup_popup_grain", noise=0.03, lightness=0.5),
     ]
 else:
     popup_effects = [
-        effect("dual_kawase_blur", "setup_popup_blur", unscaled_radius=40, brightness=0.6),
+        effect("dual_kawase_blur", "setup_popup_blur", unscaled_radius=40, brightness=1.0 if claro else 0.6),
         effect("luminosity", "setup_popup_vibrancy", saturation_multiplicator=1.2),
-        effect("noise", "setup_popup_grain", noise=0.03, lightness=0.5),
     ]
-glass_popup = {"name": V("s", "Liquid Glass escuro (setup-ubuntu)"), "effects": V("av", popup_effects)}
+    if claro or veil:
+        popup_effects.append(effect("color", "setup_popup_veil", color=popup_veil + (strength if claro else 0.25,), blend_mode=0))
+    popup_effects.append(effect("noise", "setup_popup_grain", noise=0.03, lightness=0.5))
+popup_name = "Vidro claro dos menus (setup-ubuntu)" if claro else "Liquid Glass escuro (setup-ubuntu)"
+glass_popup = {"name": V("s", popup_name), "effects": V("av", popup_effects)}
 cur = s.get_value("pipelines")
 out = {}
 for i in range(cur.n_children()):
@@ -768,15 +935,15 @@ configure_blur() {
     info "Esta versão do Blur my Shell não tem os efeitos do 'Vidro'; usando o pipeline padrão dela"
     p=pipeline_default pd=pipeline_default pp=pipeline_default
   elif blur_pipeline "$dir"; then
-    ok "Pipelines: Liquid Glass claro, Liquid Glass escuro e vidro fosco"
+    ok "Pipelines: Liquid Glass claro, vidro dos menus e vidro fosco"
   else
     warn "Pipelines do vidro não criados; usando o pipeline padrão da extensão"
     p=pipeline_default pd=pipeline_default pp=pipeline_default
   fi
   # Onde cada vidro vai, à moda do macOS:
   #   Liquid Glass claro   barra de cima, dock e pastas de apps
-  #   Liquid Glass escuro  menus, Configurações rápidas, calendário, notificações, Alt+Tab,
-  #                        avisos de volume/brilho e diálogos (texto branco precisa de contraste)
+  #   vidro dos menus      menus, Configurações rápidas, calendário, notificações, Alt+Tab,
+  #                        avisos de volume/brilho e diálogos (véu escuro ou claro, como o texto do Shell)
   #   fosco claro          visão geral, tela de bloqueio, captura de tela e terminal
   local -A where=([panel]=$pd [dash-to-dock]=$pd [appfolder]=$pd [popup]=$pp
                   [overview]=$p [lockscreen]=$p [screenshot]=$p)
@@ -803,8 +970,8 @@ configure_blur() {
     bms_set popup "blur-$k" true
   done
   ok "Liquid Glass claro: barra de cima, dock e pastas (desfoque $GLASS_BLUR${GLASS_TINT:+, tom $GLASS_TINT})"
-  ok "Liquid Glass escuro: menus, Configurações rápidas, notificações, Alt+Tab, volume/brilho e diálogos"
-  ok "Vidro fosco: visão geral, tela de bloqueio e captura de tela"
+  ok "Vidro dos menus com véu ${MODO}${GLASS_VEIL:+ ($GLASS_VEIL)}: menus, Configurações rápidas, notificações, Alt+Tab, volume/brilho e diálogos"
+  ok "Vidro fosco: visão geral, tela de bloqueio e captura de tela${GLASS_VEIL:+ (véu de 10% de $GLASS_VEIL)}"
   if [[ $TERMINAL_BLUR == 1 ]]; then
     # Blur atrás da janela do terminal: o fundo translúcido dele vira vidro fosco
     xset "$EXT_BLUR" "$s.applications" blur true
@@ -839,40 +1006,48 @@ configure_extensions() {
 
 # --- 10. Terminal ---
 ghostty_theme() {
-  printf '# Escuro em tons de ciano (setup-ubuntu.sh)\n'
+  printf '# Paleta %s, modo %s (setup-ubuntu.sh)\n' "$PALETA" "$MODO"
   printf 'background = %s\nforeground = %s\n' "$PAL_BG" "$PAL_FG"
   printf 'cursor-color = %s\ncursor-text = %s\n' "$PAL_CURSOR" "$PAL_BG"
-  printf 'selection-background = %s\nselection-foreground = %s\n' "$PAL_SEL" "${PALETTE[15]}"
+  printf 'selection-background = %s\nselection-foreground = %s\n' "$PAL_SEL" "$PAL_FG"
   local i
   for i in "${!PALETTE[@]}"; do printf 'palette = %d=%s\n' "$i" "${PALETTE[$i]}"; done
 }
 ptyxis_palette() {
-  printf '[Palette]\nName=Ciano (setup-ubuntu)\n'
+  printf '[Palette]\nName=%s (setup-ubuntu)\n' "${PALETA^}"
   printf 'Background=%s\nForeground=%s\nCursor=%s\n' "$PAL_BG" "$PAL_FG" "$PAL_CURSOR"
   local i
   for i in "${!PALETTE[@]}"; do printf 'Color%d=%s\n' "$i" "${PALETTE[$i]}"; done
 }
 configure_ghostty() {
-  ghostty_theme | write_managed "$CONFIG_HOME/ghostty/themes/setup-ciano"
-  # Só tema ciano, fonte e fundo translúcido; o resto fica no padrão do Ghostty
-  write_managed "$CONFIG_HOME/ghostty/config.ghostty" <<EOF
-# Gerado por setup-ubuntu.sh (Ghostty 1.3 · Ubuntu 26.04)
-theme = setup-ciano
+  if [[ -n $PALETA ]]; then ghostty_theme | write_managed "$CONFIG_HOME/ghostty/themes/setup-$PALETA"; fi
+  # Só o tema da paleta (se houver), a fonte e o fundo translúcido; o resto fica no padrão do Ghostty
+  {
+    printf '# Gerado por setup-ubuntu.sh (Ghostty 1.3 · Ubuntu 26.04)\n'
+    if [[ -n $PALETA ]]; then printf 'theme = setup-%s\n' "$PALETA"; fi
+    cat <<EOF
 font-family = ${MONO_FONT% *}
 background-opacity = $TERMINAL_OPACITY
 # background-blur só funciona no KDE/macOS; no GNOME o blur vem do Blur my Shell
 # O "colar" do Clipboard Indicator envia Ctrl+Shift+Insert quando o foco é um terminal
 keybind = ctrl+shift+insert=paste_from_clipboard
 EOF
+  } | write_managed "$CONFIG_HOME/ghostty/config.ghostty"
   [[ -f $CONFIG_HOME/ghostty/config ]] &&
     info "Existe também ~/.config/ghostty/config (legado); o config.ghostty é lido depois e prevalece"
   return 0
 }
 configure_ptyxis() {
   local p=org.gnome.Ptyxis uuid uuids
-  ptyxis_palette | write_managed "$DATA_HOME/org.gnome.Ptyxis/palettes/setup-ciano.palette"
+  if [[ -n $PALETA ]]; then ptyxis_palette | write_managed "$DATA_HOME/org.gnome.Ptyxis/palettes/setup-$PALETA.palette"; fi
+  if ! gsettings list-keys $p >/dev/null 2>&1; then
+    warn "Schema do Ptyxis não encontrado (ele está instalado?); perfil do terminal não configurado"
+    return 0
+  fi
   gset $p use-system-font true          # segue a fonte monoespaçada do sistema
-  gset $p interface-style "'dark'"
+  if [[ -n $PALETA || -n $MODO_PEDIDO ]]; then   # fica no modo do script, sem seguir o sistema
+    if [[ $MODO == claro ]]; then gset $p interface-style "'light'"; else gset $p interface-style "'dark'"; fi
+  fi
   uuid=$(gsettings get $p default-profile-uuid | tr -d "'")
   uuids=$(gsettings get $p profile-uuids)
   local created=0
@@ -888,9 +1063,9 @@ configure_ptyxis() {
   fi
   local prof="org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/$uuid/"
   (( created )) && gset "$prof" label "'Padrão'"
-  gset "$prof" palette "'setup-ciano'"
+  if [[ -n $PALETA ]]; then gset "$prof" palette "'setup-$PALETA'"; fi
   gset "$prof" opacity "$TERMINAL_OPACITY"
-  ok "Ptyxis: paleta ciano, opacidade $TERMINAL_OPACITY, perfil $uuid"
+  ok "Ptyxis: ${PALETA:+paleta $PALETA ($MODO), }opacidade $TERMINAL_OPACITY, perfil $uuid"
 }
 configure_terminal() {
   step "Terminal: $TERM_CHOICE"
@@ -902,24 +1077,26 @@ configure_terminal() {
     if [[ $TERM_CHOICE == ghostty ]]; then printf 'org.gnome.Ptyxis.desktop:new-window\n'; fi
   } | write_managed "$CONFIG_HOME/ubuntu-xdg-terminals.list"
   strv org.gnome.shell favorite-apps add "$(terminal_desktop)"
-  APPLIED+=("Terminal $TERM_CHOICE: só tema ciano e fundo translúcido (${TERMINAL_OPACITY}) com blur; padrão no Ctrl+Alt+T")
+  APPLIED+=("Terminal $TERM_CHOICE: ${PALETA:+paleta $PALETA ($MODO), }fundo translúcido (${TERMINAL_OPACITY}) com blur; padrão no Ctrl+Alt+T")
 }
 
 # --- 11. Prompt do Bash (Starship) ---
-starship_config() {  # prompt usuário@máquina:pasta (branch)$ com as cores das opções
+starship_config() {  # prompt usuário@máquina:pasta (branch)$ com as cores da paleta
+  printf '# Gerado por setup-ubuntu.sh — prompt no formato do Ubuntu, paleta %s (modo %s):\n' "$PALETA" "$MODO"
   cat <<'EOF'
-# Gerado por setup-ubuntu.sh — prompt no formato do Ubuntu, em ciano:
 #   dev@zucchi:~/pasta$            fora de repositório
 #   dev@zucchi:~/projeto (main)$   dentro de um repositório git
-# Cores: opções CYAN* do setup-ubuntu.sh, que regenera este arquivo
+# Cores: as da paleta ou das opções CYAN*; o setup-ubuntu.sh regenera este arquivo
 "$schema" = "https://starship.rs/config-schema.json"
 add_newline = false
-palette = "ciano"
+EOF
+  printf 'palette = "%s"\n' "$PALETA"
+  cat <<'EOF'
 format = "$username$hostname$directory$git_branch$character"
 
 EOF
-  printf '[palettes.ciano]\nsimbolo = "%s"  # CYAN\nusuario = "%s"  # CYAN_USER\npasta   = "%s"  # CYAN_LIGHT\nbranch  = "%s"  # CYAN_BRANCH\n' \
-    "$CYAN" "$CYAN_USER" "$CYAN_LIGHT" "$CYAN_BRANCH"
+  printf '[palettes.%s]\nsimbolo = "%s"  # CYAN\nusuario = "%s"  # CYAN_USER\npasta   = "%s"  # CYAN_LIGHT\nbranch  = "%s"  # CYAN_BRANCH\n' \
+    "$PALETA" "$CYAN" "$CYAN_USER" "$CYAN_LIGHT" "$CYAN_BRANCH"
   cat <<'EOF'
 
 [username]
@@ -969,36 +1146,48 @@ retire_zsh() {
   [[ $(login_shell) != */zsh ]] || return 0
   for f in "$HOME/.zshenv" "$HOME/.zprofile" "$HOME/.zshrc"; do
     f=$(real_path "$f")
-    [[ -f $f ]] && grep -qxF -- "$BLOCK_BEGIN" "$f" || continue
+    if [[ ! -f $f ]] || ! grep -qxF -- "$BLOCK_BEGIN" "$f"; then continue; fi
     track_file block "$f"
     # O arquivo existia antes do primeiro backup? Se não existia, é apagado quando fica vazio
     existed=$(awk -F'\t' -v p="$f" '$1 == "block" && $2 == p && !d {print $3; d = 1}' "$orig/files.tsv" 2>/dev/null) || existed=""
     restore_file "" block "$f" "${existed:-1}"
   done
 }
-configure_shell() {
-  step "Prompt do Bash: Starship"
-  retire_zsh
-  upsert_block "$HOME/.bashrc" <<'EOF'
+bashrc_block() {  # o Starship só entra com uma paleta; sem ela o Bash fica com o prompt do Ubuntu
+  cat <<'EOF'
 # Gerado por setup-ubuntu.sh — personalize fora deste bloco. Mantenha-o no fim do arquivo:
 # o Starship precisa ser o último a definir o prompt.
 if [[ $- == *i* ]]; then
   bind 'set colored-stats on'              # lista de completions com as cores do ls
   bind 'set colored-completion-prefix on'  # destaca nas completions o trecho já digitado
+EOF
+  if [[ -n $PALETA ]]; then
+    cat <<'EOF'
   if command -v starship >/dev/null; then
     eval "$(starship init bash)"
     # Título da janela como no prompt padrão do Ubuntu (usuário@máquina: pasta)
     __setup_ubuntu_title() { printf '\e]0;%s@%s: %s\a' "$USER" "${HOSTNAME%%.*}" "${PWD/#"$HOME"/\~}"; }
     starship_precmd_user_func=__setup_ubuntu_title
   fi
-fi
 EOF
+  fi
+  printf 'fi\n'
+}
+configure_shell() {
+  step "Prompt do Bash"
+  retire_zsh
+  bashrc_block | upsert_block "$HOME/.bashrc"
+  if [[ -z $PALETA ]]; then
+    info "Sem --paleta, o Starship não é configurado: o Bash fica com o prompt do Ubuntu"
+    APPLIED+=("Bash com completions coloridas (prompt do Ubuntu)")
+    return 0
+  fi
 
   starship_config | write_managed "$CONFIG_HOME/starship.toml"
 
   if command -v starship >/dev/null; then
-    ok "Prompt usuário@máquina:pasta (branch)\$ em ciano (vale nos terminais novos)"
-    APPLIED+=("Bash com prompt usuário@máquina:pasta (branch)\$ em ciano (Starship) e completions coloridas")
+    ok "Prompt usuário@máquina:pasta (branch)\$ na paleta $PALETA (vale nos terminais novos)"
+    APPLIED+=("Bash com prompt usuário@máquina:pasta (branch)\$ na paleta $PALETA (Starship) e completions coloridas")
   else
     warn "starship não está instalado: o Bash fica com o prompt de sempre"
     APPLIED+=("Bash com completions coloridas (sem Starship)")
@@ -1012,7 +1201,10 @@ summary() {
   for line in "${APPLIED[@]}"; do ok "$line"; done
   printf '\n%sBackup:%s %s\n' "$C_B" "$C_0" "$(tildify "$BACKUP_DIR")"
   printf '  Para desfazer: %s --restore   (volta ao primeiro backup: %s)\n' "$0" "$(tildify "$BACKUP_ROOT/original")"
-  printf '\n%sJá valem agora:%s modo escuro, destaque, fontes, luz noturna, dock, Alt+Tab, terminal e prompt (nos terminais novos).\n' "$C_B" "$C_0"
+  printf '\n%sJá valem agora:%s aparência, fontes, luz noturna, dock, Alt+Tab, terminal e prompt (nos terminais novos).\n' "$C_B" "$C_0"
+  if [[ -n $PALETA ]]; then
+    printf 'Terminal, prompt e menus ficam no modo %s. Para trocar, rode de novo com --claro ou --escuro.\n' "$MODO"
+  fi
   if (( ${#NEED_RELOGIN[@]} )); then
     local joined
     joined=$(printf '%s e ' "${NEED_RELOGIN[@]}")
@@ -1107,15 +1299,31 @@ restore() {
   printf '\nFaça logout/login para o Shell recarregar as extensões.\n'
 }
 
-usage() { sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; }
 
 main() {
-  case ${1:-} in
-    -h | --help) usage; return 0 ;;
-    --restore) restore "${2:-}"; return 0 ;;
-    "") ;;
-    *) usage; die "Opção desconhecida: $1" ;;
-  esac
+  local restore_dir="" restoring=0
+  while (( $# )); do
+    case $1 in
+      -h | --help) usage; return 0 ;;
+      --listar-paletas) list_palettes; return 0 ;;
+      --restore)
+        restoring=1
+        if [[ -n ${2:-} && $2 != -* ]]; then restore_dir=$2; shift; fi ;;
+      --paleta) [[ -n ${2:-} ]] || die "--paleta precisa de um nome (veja --listar-paletas)"; PALETA=$2; shift ;;
+      --paleta=*) PALETA=${1#--paleta=} ;;
+      --escuro | --claro)
+        [[ -z $MODO_PEDIDO || $MODO_PEDIDO == "${1#--}" ]] || die "Use --escuro ou --claro, não os dois"
+        MODO_PEDIDO=${1#--} ;;
+      *) usage; die "Opção desconhecida: $1" ;;
+    esac
+    shift
+  done
+  if (( restoring )); then restore "$restore_dir"; return 0; fi
+  # Paleta inexistente para tudo antes de qualquer mudança
+  if [[ -n $PALETA ]] && ! paleta_dados "$PALETA" escuro; then
+    die "Paleta inexistente: $PALETA. Disponíveis: ${PALETAS[*]} (veja --listar-paletas)"
+  fi
   printf '%sPersonalização do Ubuntu 26.04 (GNOME 50)%s\n' "$C_B" "$C_0"
   preflight
   install_packages
