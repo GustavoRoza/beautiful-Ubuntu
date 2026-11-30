@@ -15,7 +15,9 @@ Um script que deixa o **Ubuntu 26.04 LTS (GNOME 50, Wayland)** mais bonito e agr
 ## Uso
 
 ```bash
-chmod +x setup-ubuntu.sh
+sudo apt install git                     # se o git ainda não estiver instalado
+git clone https://github.com/GustavoRoza/beautiful-Ubuntu.git
+cd beautiful-Ubuntu
 ./setup-ubuntu.sh --listar-paletas       # amarelo, azul, ciano, verde, vermelho
 ./setup-ubuntu.sh --paleta azul          # aplica tudo com a paleta azul
 ./setup-ubuntu.sh --paleta verde --claro # variante clara, sistema no modo claro
@@ -25,6 +27,8 @@ chmod +x setup-ubuntu.sh
 ```
 
 Rode como usuário normal (não root), num terminal aberto dentro da sessão GNOME. O `sudo` só é pedido para instalar pacotes e, para quem usou uma versão antiga que trocava o shell para o zsh, para voltar ao Bash. Extensões novas só passam a valer depois de sair e entrar de novo na sessão.
+
+Use o script de dentro do clone: ele pega os wallpapers das paletas na pasta `wlppr/`, ao lado dele. Para atualizar, rode `git pull` e o script de novo.
 
 ## Documentação
 
