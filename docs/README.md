@@ -1,6 +1,6 @@
 # Documentação do beautiful-Ubuntu
 
-O repositório tem um script, [`setup-ubuntu.sh`](../setup-ubuntu.sh), que personaliza o Ubuntu 26.04 LTS (GNOME 50, Wayland) em 12 etapas, e uma ferramenta de desenvolvimento, [`tools/extrair-paletas.py`](../tools/extrair-paletas.py), que tira dos wallpapers de `wlppr/` as paletas gravadas no script. Esta pasta explica o que os dois fazem e como evoluí-los.
+O repositório tem um script, [`setup-ubuntu.sh`](../setup-ubuntu.sh), que personaliza o Ubuntu 26.04 LTS (GNOME 50, Wayland) em 12 etapas, o [`remover-dependencias.sh`](../remover-dependencias.sh), que tira de um computador que rodou uma versão antiga o que saiu por segurança, e uma ferramenta de desenvolvimento, [`tools/extrair-paletas.py`](../tools/extrair-paletas.py), que tira dos wallpapers de `wlppr/` as paletas gravadas no script. Esta pasta explica o que os dois fazem e como evoluí-los.
 
 ## Índice
 
@@ -11,6 +11,7 @@ O repositório tem um script, [`setup-ubuntu.sh`](../setup-ubuntu.sh), que perso
 | [extensoes.md](extensoes.md) | Extensões do GNOME: instalação, pipelines de vidro do Blur my Shell, a extensão local `dock-peek` |
 | [backup-e-restauracao.md](backup-e-restauracao.md) | Formato do backup e como o `--restore` funciona |
 | [arquitetura.md](arquitetura.md) | Estrutura interna, funções utilitárias, armadilhas e como adicionar uma etapa |
+| [seguranca.md](seguranca.md) | Análise das dependências: o que saiu, o Blur my Shell em versão fixa, como atualizá-lo e o `remover-dependencias.sh` |
 | [decisoes.md](decisoes.md) | Por que as coisas são como são (para não desfazer sem querer) |
 | [roadmap.md](roadmap.md) | Ideias para deixar o Ubuntu mais bonito e dívidas técnicas conhecidas |
 
@@ -20,7 +21,7 @@ O repositório tem um script, [`setup-ubuntu.sh`](../setup-ubuntu.sh), que perso
 - Ubuntu 26.04 LTS com GNOME 50 em sessão Wayland. Em outras versões o script avisa e tenta seguir mesmo assim.
 - Rodar como usuário comum, num terminal dentro da sessão gráfica (precisa de `DBUS_SESSION_BUS_ADDRESS` e de `XDG_CURRENT_DESKTOP` contendo `GNOME`).
 - `sudo` para instalar pacotes do APT oficial.
-- Internet para baixar as extensões do extensions.gnome.org.
+- Internet para baixar o Blur my Shell do extensions.gnome.org (numa versão fixa, conferida por SHA-256).
 
 ## Fluxo de execução
 
@@ -44,6 +45,8 @@ Pedem logout/login: extensões recém-instaladas (no Wayland o Shell não pode s
 ./setup-ubuntu.sh --listar-paletas
 ./setup-ubuntu.sh --restore [DIR]   # restaura um backup (padrão: o primeiro já feito)
 ./setup-ubuntu.sh --help
+
+./remover-dependencias.sh --simular  # quem rodou uma versão antiga: o que saiu por segurança e ainda está aqui
 ```
 
 As paletas vêm de [`tools/extrair-paletas.py`](../tools/extrair-paletas.py), que precisa do Pillow (`python3-pil`). Depois de pôr um wallpaper novo em `wlppr/`, rode `tools/extrair-paletas.py --previa previa.html` para conferir e `tools/extrair-paletas.py --atualizar` para gravar no script.
