@@ -16,6 +16,7 @@ O repositório tem um script, [`setup-ubuntu.sh`](../setup-ubuntu.sh), que perso
 
 ## Requisitos
 
+- Um clone do repositório (`git clone`; num Ubuntu recém-instalado, antes `sudo apt install git`): o script já vem executável e usa os wallpapers de `wlppr/`, que ficam ao lado dele. Para atualizar, `git pull`.
 - Ubuntu 26.04 LTS com GNOME 50 em sessão Wayland. Em outras versões o script avisa e tenta seguir mesmo assim.
 - Rodar como usuário comum, num terminal dentro da sessão gráfica (precisa de `DBUS_SESSION_BUS_ADDRESS` e de `XDG_CURRENT_DESKTOP` contendo `GNOME`).
 - `sudo` para instalar pacotes do APT oficial.
