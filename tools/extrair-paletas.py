@@ -3,8 +3,10 @@
 
   tools/extrair-paletas.py                   mostra as paletas e o contraste de cada cor
   tools/extrair-paletas.py --previa p.html   gera também uma prévia em HTML
+  tools/extrair-paletas.py --detalhes        mostra também os grupos do k-means de cada imagem
   tools/extrair-paletas.py --atualizar       grava as paletas no setup-ubuntu.sh
   tools/extrair-paletas.py --bash            imprime só o bloco que vai para o script
+  tools/extrair-paletas.py PASTA ...         usa outra pasta de wallpapers (padrão: wlppr/)
 
 Precisa do Pillow (sudo apt install python3-pil). O setup-ubuntu.sh recebe as cores prontas
 e não depende dele.
@@ -673,9 +675,9 @@ td.num { text-align: right; }
 }
 """
 
-USOS = {"fundo": "fundo do terminal e véu dos menus", "superficie": "seleção e áreas secundárias",
-        "primaria": "$, cursor, destaques e tom do vidro claro", "secundaria": "usuário@máquina",
-        "acento": "branch do git e detalhes"}
+USOS = {"fundo": "fundo do terminal, véu dos menus e do vidro fosco", "superficie": "seleção no terminal",
+        "primaria": "$ e cursor; a do modo escuro tinge o vidro e escolhe o destaque", "secundaria": "usuário@máquina",
+        "acento": "branch do git"}
 
 
 def _rgba(x: str, alfa: float) -> str:

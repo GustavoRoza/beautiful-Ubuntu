@@ -2,7 +2,15 @@
 
 Cada etapa é uma função chamada por `main()`, nesta ordem. As escritas no gsettings passam por `gset`/`xset`/`strv` (ver [arquitetura.md](arquitetura.md)): se a chave não existe na versão instalada, o script avisa e segue em frente.
 
-**Sem `--paleta`, nenhuma etapa mexe em cores nem no papel de parede.** O destaque, o tema GTK, o tema do terminal e o prompt ficam como estão; os efeitos de vidro e o resto continuam. `--escuro` e `--claro` trocam o modo do sistema, com ou sem paleta.
+**Cor só com paleta.** Há três situações:
+
+| Situação | Destaque, tema GTK, papel de parede | Terminal, prompt e vidro (gerados a cada execução) |
+|---|---|---|
+| `--paleta NOME` | recebem a paleta | recebem a paleta |
+| sem `--paleta`, com uma paleta lembrada | ficam como estão | continuam com a paleta lembrada, na variante do modo |
+| sem paleta nenhuma (primeira vez, ou depois de `--sem-paleta`) | ficam como estão | saem sem cor: tema padrão do terminal, prompt do Ubuntu, vidro sem tom |
+
+A paleta lembrada fica em `~/.config/setup-ubuntu/paleta` (ver [configuracao.md](configuracao.md#a-paleta-lembrada)). Os efeitos de vidro e o resto valem nos três casos. `--escuro` e `--claro` trocam o modo do sistema, com ou sem paleta.
 
 ## Paletas
 
@@ -12,7 +20,7 @@ Cada wallpaper de `wlppr/` tem uma paleta, calculada por [`tools/extrair-paletas
 |---|---|
 | fundo | fundo do terminal, véu dos menus e véu de 10% do vidro fosco |
 | superfície | seleção no terminal |
-| primária | `$` do prompt, cursor, tom do vidro da dock e do painel (`GLASS_TINT`) e, pela matiz, a cor de destaque do GNOME |
+| primária | `$` do prompt e cursor. A primária da variante escura também dá, nos dois modos, o tom do vidro da barra de cima, da dock e das pastas (`GLASS_TINT`) e, pela matiz, a cor de destaque do GNOME |
 | secundária | `usuário@máquina` |
 | acento | branch do git |
 | pasta e texto | derivadas: a primária mais clara (mais escura no modo claro) e a matiz do fundo quase branca (quase preta no modo claro) |
@@ -25,13 +33,13 @@ As 16 cores ANSI também são derivadas: a primária, a secundária e o acento o
 - está rodando como root;
 - não há sessão D-Bus ou a sessão não é GNOME;
 - falta algum destes comandos: `gnome-shell gsettings apt-get apt-cache dpkg-query getent fc-list`;
-- alguma opção é inválida (`TERMINAL_APP`, `ACCENT`, `DOCK_PEEK_MS`, `GLASS_BLUR`, `GLASS_TINT`, `CYAN*`).
+- alguma opção é inválida (`TERMINAL_APP`, `ACCENT`, `DOCK_PEEK_MS`, `GLASS_BLUR`, `GLASS_TINT` e, com paleta, `PROMPT_*`).
 
-Antes dele, ainda em `main`, o script para se a paleta pedida não existe (e lista as disponíveis) ou se `--escuro` e `--claro` vieram juntos. Nada foi alterado até aí.
+Antes dele, ainda em `main`, o script para se a paleta pedida não existe (e lista as disponíveis) ou se `--escuro` e `--claro`, ou `--paleta` e `--sem-paleta`, vieram juntos. Nada foi alterado até aí.
 
-**Só avisa e continua** se a distro não for Ubuntu, a versão não for 26.04, a sessão não for Wayland ou o GNOME for anterior ao 47 (sem `accent-color` nativo).
+**Só avisa e continua** se a distro não for Ubuntu, a versão não for 26.04, a sessão não for Wayland, os nomes antigos `CYAN*` forem usados, a paleta lembrada não existir mais ou, havendo um destaque a aplicar, o GNOME for anterior ao 47 (sem `accent-color` nativo).
 
-Também define o modo (`MODO`: o de `--escuro`/`--claro` ou, sem eles, o atual do sistema), resolve as cores da paleta (`resolve_colors`: ela preenche só as opções que vieram vazias do ambiente), lê a versão do GNOME Shell (`SHELL_VERSION`, `SHELL_MAJOR`) e guarda o estado anterior para o backup: shell de login, pacotes já instalados e extensões presentes em `~/.local/share/gnome-shell/extensions`.
+Também lê a paleta lembrada, se não veio `--paleta` nem `--sem-paleta` (`recall_palette`, que define `PALETA_ORIGEM`), define o modo (`MODO`: o de `--escuro`/`--claro` ou, sem eles, o atual do sistema), resolve as cores da paleta (`resolve_colors`: ela preenche só as opções que vieram vazias do ambiente, e o `ACCENT` só com `--paleta`), lê a versão do GNOME Shell (`SHELL_VERSION`, `SHELL_MAJOR`) e guarda o estado anterior para o backup: shell de login, pacotes já instalados e extensões presentes em `~/.local/share/gnome-shell/extensions`.
 
 ## 2. Pacotes do sistema — `install_packages`
 
@@ -39,12 +47,12 @@ Instala só o que falta, e só aí chama o `sudo`. Habilita o componente `univer
 
 | Pacote | Para quê |
 |---|---|
-| `starship` | prompt; só com `--paleta` |
+| `starship` | prompt; só com paleta (pedida ou lembrada) |
 | `fonts-inter`, `fonts-hack` | fontes da interface e monoespaçada |
 | `gnome-shell-extension-prefs` | app Extensões; com ele o Shell atualiza as extensões sozinho |
 | `python3-gi` | trechos em Python (Gio) embutidos no script |
 | `dconf-cli` | backup e restauração |
-| `libglib2.0-bin` | `gsettings`, `glib-compile-schemas` |
+| `libglib2.0-bin` | `gsettings` e `glib-compile-schemas` (já vem no desktop, e o `preflight` exige o `gsettings`; está na lista por garantia) |
 | `ghostty` | terminal (universe); não é instalado com `TERMINAL_APP=ptyxis` |
 
 Pacotes que não estão disponíveis geram um aviso e ficam de fora. Se nenhum for encontrado (fora o Ghostty), o script para, porque o APT provavelmente está com problema. No fim da etapa ele define `TERM_CHOICE`: `ghostty` se o comando existir e `TERMINAL_APP` não for `ptyxis`; caso contrário, `ptyxis`.
@@ -55,13 +63,15 @@ Grava em `~/setup-ubuntu-backup/<data-hora>/` um dump completo do dconf, os cami
 
 ## 4. Aparência — `apply_appearance`
 
+Primeiro grava a paleta usada em `~/.config/setup-ubuntu/paleta` (`remember_palette`), para a próxima execução continuar com ela. Sem paleta, apaga esse arquivo, se existir.
+
 | Chave (`org.gnome.desktop.interface`, salvo indicação) | Valor | Quando |
 |---|---|---|
 | `color-scheme` | `'prefer-dark'` (`--escuro`) ou `'default'` (`--claro`), como o app Configurações | só com `--escuro` ou `--claro` |
-| `accent-color` | `$ACCENT` (o da paleta, se a variável vier vazia) | com `--paleta` ou `ACCENT` |
+| `accent-color` | `$ACCENT` (o da paleta, se a variável vier vazia) | com `--paleta` ou `ACCENT` (a paleta lembrada não muda o destaque) |
 | `gtk-theme` | `Yaru-<variante>`, com `-dark` no modo escuro (só se o tema existir) | com destaque; ou, sem destaque mas com `--escuro`/`--claro`, a variante do tema Yaru atual |
 | `icon-theme` | o mesmo, **só se** o tema de ícones atual for Yaru* (um tema próprio é mantido) | junto com o `gtk-theme` |
-| `org.gnome.desktop.background picture-uri` e `picture-uri-dark` | o wallpaper da paleta, copiado de `wlppr/` para `~/.local/share/backgrounds/` | só com `--paleta` |
+| `org.gnome.desktop.background picture-uri` e `picture-uri-dark` | o wallpaper da paleta, copiado de `wlppr/` para `~/.local/share/backgrounds/` | só com `--paleta` (a paleta lembrada não muda o papel de parede) |
 | `font-name`, `document-font-name` | `$UI_FONT` (só se o fontconfig achar a família) |
 | `org.gnome.desktop.wm.preferences titlebar-font` | `<família> Bold <tamanho>` |
 | `monospace-font-name` | `$MONO_FONT` (só se o fontconfig achar a família) |
@@ -110,15 +120,16 @@ Configura o Blur my Shell (pipelines de vidro e onde cada um é aplicado) e o Cl
 
 ## 10. Terminal — `configure_terminal`
 
-Com `--paleta`, os dois terminais recebem a variante do modo (`MODO`): fundo, texto, cursor (primária), seleção (superfície, com o texto por cima) e as 16 cores ANSI. Sem `--paleta`, ficam com as cores do próprio terminal e só ganham fonte, fundo translúcido e blur. O terminal fica no modo do script: se o modo for trocado depois pelo GNOME, ele não acompanha (veja [decisoes.md](decisoes.md)).
+Só o terminal escolhido (`TERM_CHOICE`) é configurado. Com paleta (pedida ou lembrada), ele recebe a variante do modo (`MODO`): fundo, texto, cursor (primária), as 16 cores ANSI e, no Ghostty, a seleção (superfície, com o texto por cima). Sem paleta, fica com as cores do próprio terminal e só ganha fonte, fundo translúcido e blur. Com paleta, o terminal fica no modo do script: se o modo for trocado depois pelo GNOME, ele não acompanha até a próxima execução (veja [decisoes.md](decisoes.md)).
 
 **Ghostty** (arquivos gerados por inteiro):
-- `~/.config/ghostty/themes/setup-<paleta>`: tema (só com `--paleta`);
-- `~/.config/ghostty/config.ghostty`: `theme` (só com `--paleta`), `font-family`, `background-opacity`, e o atalho `ctrl+shift+insert=paste_from_clipboard` (é a tecla que o Clipboard Indicator envia para colar num terminal).
+- `~/.config/ghostty/themes/setup-<paleta>`: tema (só com paleta);
+- `~/.config/ghostty/config.ghostty`: `theme` (só com paleta), `font-family`, `background-opacity`, e o atalho `ctrl+shift+insert=paste_from_clipboard` (é a tecla que o Clipboard Indicator envia para colar num terminal).
 
 **Ptyxis**:
-- `~/.local/share/org.gnome.Ptyxis/palettes/setup-<paleta>.palette` (só com `--paleta`);
-- `org.gnome.Ptyxis`: `use-system-font true`; `interface-style` `'dark'` ou `'light'` com `--paleta`, `--escuro` ou `--claro`. Se o Ptyxis nunca foi aberto, cria o perfil padrão; nele grava `opacity $TERMINAL_OPACITY` e, com `--paleta`, `palette 'setup-<paleta>'`.
+- `~/.local/share/org.gnome.Ptyxis/palettes/setup-<paleta>.palette` (só com paleta);
+- `org.gnome.Ptyxis`: `use-system-font true`; com paleta, `interface-style` `'dark'` ou `'light'` (sem paleta ele não é preso a um modo). Se o Ptyxis nunca foi aberto, cria o perfil padrão; nele grava `opacity $TERMINAL_OPACITY` e, com paleta, `palette 'setup-<paleta>'`;
+- com `--sem-paleta`: `interface-style` volta ao padrão (seguir o sistema) e a `palette` do perfil também, se for uma `setup-*` (uma paleta escolhida por você fica).
 
 **Os dois**:
 - `~/.config/ubuntu-xdg-terminals.list`: terminal padrão do `xdg-terminal-exec` (Ctrl+Alt+T e "Abrir no terminal"). Com Ghostty, o Ptyxis entra como segunda opção;
@@ -130,14 +141,14 @@ O shell de login **não é alterado**: continua o Bash de sempre, só que com ou
 
 O `~/.bashrc` recebe um **bloco gerenciado** entre `# >>> setup-ubuntu >>>` e `# <<< setup-ubuntu <<<`, e o resto do arquivo fica como estava. O bloco só age em shells interativos e:
 - liga as completions coloridas do readline: `colored-stats` usa as cores do `ls` e `colored-completion-prefix` destaca o trecho já digitado;
-- **só com `--paleta`**, inicia o Starship (se estiver instalado) e mantém o título da janela como no prompt padrão do Ubuntu (`usuário@máquina: pasta`), que o Starship sozinho não define (`starship_precmd_user_func`).
+- **só com paleta** (pedida ou lembrada), inicia o Starship (se estiver instalado) e mantém o título da janela como no prompt padrão do Ubuntu (`usuário@máquina: pasta`), que o Starship sozinho não define (`starship_precmd_user_func`).
 
-Sem `--paleta`, o Bash fica com o prompt do Ubuntu. Uma execução sem paleta depois de outra com paleta tira o Starship do bloco.
+Sem paleta, o Bash fica com o prompt do Ubuntu. Como a paleta fica lembrada, uma execução sem `--paleta` mantém o Starship; só o `--sem-paleta` o tira do bloco (o `starship.toml` fica, sem uso).
 
-Com `--paleta`, o `~/.config/starship.toml` é gerado por inteiro. O prompt segue o formato do Ubuntu, sem ícones: `usuário@máquina:~/pasta (branch)$`, com as cores `CYAN_USER` (secundária), `CYAN_LIGHT` (pasta), `CYAN_BRANCH` (acento) e `CYAN` (primária, no `$`), tiradas da variante do modo. Ele vale nos terminais abertos depois da execução, sem precisar de logout.
+Com paleta, o `~/.config/starship.toml` é gerado por inteiro. O prompt segue o formato do Ubuntu, sem ícones: `usuário@máquina:~/pasta (branch)$`, com as cores `PROMPT_USER_COLOR` (secundária), `PROMPT_DIR_COLOR` (pasta), `PROMPT_BRANCH_COLOR` (acento) e `PROMPT_COLOR` (primária, no `$`), tiradas da variante do modo. Ele vale nos terminais abertos depois da execução, sem precisar de logout.
 
 **Migração de versões anteriores** (`retire_zsh`): as versões antigas trocavam o shell de login para o zsh. Se o shell atual é o zsh e o do primeiro backup não era, o script volta para o shell do backup (`sudo chsh`). Ele também tira os blocos do setup-ubuntu de `~/.zshenv`, `~/.zprofile` e `~/.zshrc`, e apaga os arquivos que não existiam antes e ficaram vazios. Se o zsh já era o shell antes do script, nada disso é feito. Os pacotes do zsh não são desinstalados.
 
 ## 12. Resumo — `summary`
 
-Lista o que foi aplicado (`APPLIED`), onde ficou o backup, como desfazer, o que já vale na hora e o que pede logout/login (`NEED_RELOGIN`), e repete todos os avisos (`WARNINGS`).
+Lista o que foi aplicado (`APPLIED`), onde ficou o backup, como desfazer, o que já vale na hora, o que ficou preso ao modo atual (o vidro dos menus e, com paleta, o terminal e o prompt) e o que pede logout/login (`NEED_RELOGIN`), e repete todos os avisos (`WARNINGS`).

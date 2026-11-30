@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # setup-ubuntu.sh — personaliza o Ubuntu 26.04 LTS (GNOME 50, Wayland) em lote.
 #
-#   ./setup-ubuntu.sh                   aplica tudo menos cores e papel de parede (idempotente)
-#   ./setup-ubuntu.sh --paleta NOME     também as cores, o prompt e o papel de parede da paleta
-#   ./setup-ubuntu.sh --escuro|--claro  troca o modo do sistema (com ou sem --paleta)
+#   ./setup-ubuntu.sh                   aplica tudo (idempotente), com a paleta da última vez, se houver
+#   ./setup-ubuntu.sh --paleta NOME     aplica também as cores, o prompt e o papel de parede da paleta
+#   ./setup-ubuntu.sh --sem-paleta      esquece a paleta e tira as cores do terminal, do prompt e do vidro
+#   ./setup-ubuntu.sh --escuro|--claro  troca o modo do sistema (com ou sem paleta)
 #   ./setup-ubuntu.sh --listar-paletas  mostra as paletas disponíveis
 #   ./setup-ubuntu.sh --restore [DIR]   volta a um backup (padrão: o primeiro já feito)
 #   ./setup-ubuntu.sh --help
@@ -30,19 +31,20 @@ set -Eeuo pipefail
 
 # --- Opções ---
 : "${TERMINAL_APP:=auto}"          # auto | ghostty | ptyxis
-: "${ACCENT:=}"                    # blue teal green yellow orange red pink purple slate brown (vazio: o da paleta ou nenhum)
+: "${ACCENT:=}"                    # blue teal green yellow orange red pink purple slate brown (vazio: o da paleta, com --paleta, ou nenhum)
 : "${UI_FONT:=Inter 11}"            # interface, documentos e títulos de janela
 : "${MONO_FONT:=Hack 11}"           # monoespaçada do sistema e do terminal
-# Cores do prompt: só valem com --paleta e, vazias, vêm dela
-: "${CYAN:=}"                      # $ do prompt e cursor (primária)
-: "${CYAN_USER:=}"                 # usuário@máquina (secundária)
-: "${CYAN_LIGHT:=}"                # pasta atual (a primária mais clara; no modo claro, mais escura)
-: "${CYAN_BRANCH:=}"               # branch do git (acento)
+# Cores do prompt (#rrggbb): só valem com uma paleta e, vazias, vêm dela.
+# Os nomes antigos (CYAN, CYAN_USER, CYAN_LIGHT, CYAN_BRANCH) ainda são aceitos.
+: "${PROMPT_COLOR:=${CYAN:-}}"               # $ do prompt e cursor do terminal (primária)
+: "${PROMPT_USER_COLOR:=${CYAN_USER:-}}"     # usuário@máquina (secundária)
+: "${PROMPT_DIR_COLOR:=${CYAN_LIGHT:-}}"     # pasta atual (a primária mais clara; no modo claro, mais escura)
+: "${PROMPT_BRANCH_COLOR:=${CYAN_BRANCH:-}}" # branch do git (acento)
 : "${TERMINAL_OPACITY:=0.88}"
 : "${TERMINAL_BLUR:=1}"            # blur atrás do terminal (Blur my Shell › Aplicativos)
 : "${DOCK_ICON_SIZE:=40}"
-: "${GLASS_BLUR:=10}"               # desfoque do vidro da dock e do painel (0 = transparente, 48 = fosco)
-: "${GLASS_TINT:=}"                 # tom do vidro da dock e do painel, ex.: #06b6d4 (vazio: o da paleta ou só blur)
+: "${GLASS_BLUR:=10}"               # desfoque do vidro da barra de cima, da dock e das pastas (0 = transparente, 48 = fosco)
+: "${GLASS_TINT:=}"                 # tom desse vidro, ex.: #06b6d4 (vazio: o da paleta ou um véu branco leve)
 : "${DOCK_PEEK_MS:=1500}"          # ao trocar de área de trabalho a dock aparece por X ms (0 = não)
 : "${NIGHT_LIGHT_TEMP:=3500}"      # Kelvin; o padrão do GNOME (2700) é bem alaranjado
 : "${USE_LOCATION:=1}"             # localização com precisão de cidade, para o pôr/nascer do sol
@@ -56,6 +58,7 @@ readonly BACKUP_ROOT="$HOME/setup-ubuntu-backup"
 readonly USER_NAME="${USER:-$(id -un)}"
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 readonly SCRIPT_DIR WALLPAPER_DIR="$DATA_HOME/backgrounds"
+readonly PALETA_ESTADO="$CONFIG_HOME/setup-ubuntu/paleta"   # a última paleta aplicada (ver remember_palette)
 readonly EXT_BLUR=blur-my-shell@aunetx
 readonly EXT_CLIP=clipboard-indicator@tudmotu.com
 readonly EXT_TILE=tilingshell@ferrarodomenico.com
@@ -75,8 +78,9 @@ readonly BLUR_PIPELINE=pipeline_setup_glass
 readonly BLUR_PIPELINE_DOCK=pipeline_setup_glass_dock
 readonly BLUR_PIPELINE_POPUP=pipeline_setup_glass_popup
 
-# Escolhas da linha de comando e cores resolvidas (main e resolve_colors preenchem)
-PALETA="" MODO_PEDIDO="" MODO=""
+# Escolhas da linha de comando e cores resolvidas (main, recall_palette e resolve_colors preenchem).
+# PALETA_ORIGEM: "pedida" (--paleta), "lembrada" (a da última execução) ou vazia (nenhuma)
+PALETA="" PALETA_ORIGEM="" SEM_PALETA=0 MODO_PEDIDO="" MODO=""
 GLASS_VEIL="" PAL_BG="" PAL_FG="" PAL_CURSOR="" PAL_SEL="" PALETTE=()
 
 # Uma paleta por wallpaper de wlppr/, com variante escura e clara, contraste já conferido.
@@ -186,6 +190,10 @@ gset() {
   fi
   gsettings "${opts[@]}" set "$1" "$2" "$3" || warn "Falha ao gravar $1 $2 = $3"
 }
+greset() {  # greset SCHEMA KEY — volta a chave ao padrão; como o gset, pula chaves inexistentes
+  [[ $(gsettings writable "$1" "$2" 2>/dev/null) == true ]] || return 0
+  gsettings reset "$1" "$2" || warn "Falha ao voltar $1 $2 ao padrão"
+}
 
 ext_schemadir() {  # diretório de schemas compilados da extensão
   local d
@@ -261,6 +269,12 @@ write_managed() {  # write_managed DESTINO < conteúdo  (arquivo inteiro gerado 
   cat >"$tmp"
   install_if_changed "$tmp" "$dest" file
 }
+remove_managed() {  # remove_managed CAMINHO: apaga um arquivo do script, registrando-o antes no backup
+  [[ -e $1 ]] || return 0
+  track_file file "$1"
+  rm -f -- "$1"
+  ok "Removido $(tildify "$1")"
+}
 strip_block() {  # remove o bloco gerenciado e linhas em branco no fim
   awk -v b="$BLOCK_BEGIN" -v e="$BLOCK_END" '
     $0 == b { skip = 1; next }
@@ -316,19 +330,52 @@ list_palettes() {
     done
     printf '  %s\n' "$P_WALLPAPER"
   done
+  if [[ -s $PALETA_ESTADO ]]; then
+    printf '\nÚltima paleta aplicada: %s (rodar sem --paleta a mantém; --sem-paleta tira)\n' "$(<"$PALETA_ESTADO")"
+  fi
+}
+# A paleta fica lembrada. --paleta a aplica no sistema todo (destaque, tema GTK, papel de parede,
+# terminal, prompt e vidro). Sem --paleta, a última continua só no que o script gera por inteiro
+# (terminal, prompt e vidro): o destaque, o tema e o papel de parede ficam como estão.
+recall_palette() {
+  local nome
+  if [[ -n $PALETA ]]; then PALETA_ORIGEM=pedida; return 0; fi
+  if (( SEM_PALETA )) || [[ ! -s $PALETA_ESTADO ]]; then return 0; fi
+  nome=$(<"$PALETA_ESTADO")
+  if paleta_dados "$nome" escuro; then
+    PALETA=$nome PALETA_ORIGEM=lembrada
+  else
+    warn "A paleta da última execução ($nome) não existe mais; seguindo sem paleta"
+  fi
+}
+remember_palette() {  # grava a paleta usada; com --sem-paleta (ou se ela sumiu), apaga o registro
+  if [[ -n $PALETA ]]; then
+    printf '%s\n' "$PALETA" | write_managed "$PALETA_ESTADO"
+    if [[ $PALETA_ORIGEM == lembrada ]]; then
+      APPLIED+=("Paleta $PALETA da última execução no terminal, no prompt e no vidro (destaque, tema e papel de parede não foram tocados)")
+    else
+      APPLIED+=("Paleta $PALETA lembrada: rodar de novo sem --paleta a mantém (--sem-paleta tira)")
+    fi
+  elif [[ -e $PALETA_ESTADO ]]; then
+    remove_managed "$PALETA_ESTADO"
+    if (( SEM_PALETA )); then APPLIED+=("Paleta esquecida: terminal, prompt e vidro sem as cores dela"); fi
+  fi
 }
 resolve_colors() {  # a paleta preenche só o que não veio do ambiente
   local c
   if [[ -z $PALETA ]]; then
-    for c in CYAN CYAN_USER CYAN_LIGHT CYAN_BRANCH; do
-      [[ -z ${!c} ]] || warn "$c só vale com --paleta (ignorada)"
+    for c in PROMPT_COLOR PROMPT_USER_COLOR PROMPT_DIR_COLOR PROMPT_BRANCH_COLOR; do
+      [[ -z ${!c} ]] || warn "$c só vale com uma paleta (ignorada)"
     done
     return 0
   fi
   paleta_dados "$PALETA" "$MODO" || die "Paleta inexistente: $PALETA"
-  : "${ACCENT:=$P_ACCENT}" "${GLASS_TINT:=$P_VIDRO}"
-  : "${CYAN:=$P_PRIMARIA}" "${CYAN_USER:=$P_SECUNDARIA}" "${CYAN_LIGHT:=$P_PASTA}" "${CYAN_BRANCH:=$P_ACENTO}"
-  GLASS_VEIL=$P_FUNDO PAL_BG=$P_FUNDO PAL_FG=$P_TEXTO PAL_CURSOR=$CYAN PAL_SEL=$P_SUPERFICIE
+  # O destaque é configuração do sistema: a paleta só o preenche quando foi pedida com --paleta
+  if [[ $PALETA_ORIGEM == pedida ]]; then : "${ACCENT:=$P_ACCENT}"; fi
+  : "${GLASS_TINT:=$P_VIDRO}"
+  : "${PROMPT_COLOR:=$P_PRIMARIA}" "${PROMPT_USER_COLOR:=$P_SECUNDARIA}"
+  : "${PROMPT_DIR_COLOR:=$P_PASTA}" "${PROMPT_BRANCH_COLOR:=$P_ACENTO}"
+  GLASS_VEIL=$P_FUNDO PAL_BG=$P_FUNDO PAL_FG=$P_TEXTO PAL_CURSOR=$PROMPT_COLOR PAL_SEL=$P_SUPERFICIE
   PALETTE=("${P_ANSI[@]}")
 }
 
@@ -343,6 +390,10 @@ preflight() {
     command -v "$c" >/dev/null || die "Comando necessário não encontrado: $c"
   done
   case $TERMINAL_APP in auto | ghostty | ptyxis) ;; *) die "TERMINAL_APP deve ser auto, ghostty ou ptyxis";; esac
+  if [[ -n ${CYAN:-}${CYAN_USER:-}${CYAN_LIGHT:-}${CYAN_BRANCH:-} ]]; then
+    warn "CYAN, CYAN_USER, CYAN_LIGHT e CYAN_BRANCH agora se chamam PROMPT_COLOR, PROMPT_USER_COLOR, PROMPT_DIR_COLOR e PROMPT_BRANCH_COLOR (os nomes antigos ainda valem)"
+  fi
+  recall_palette
   MODO=${MODO_PEDIDO:-$(current_mode)}
   resolve_colors
   [[ -z $ACCENT ]] || yaru_variant "$ACCENT" >/dev/null || die "ACCENT inválido: $ACCENT"
@@ -350,7 +401,7 @@ preflight() {
   if [[ ! $GLASS_BLUR =~ ^[0-9]+$ ]] || (( GLASS_BLUR > 48 )); then die "GLASS_BLUR deve ser um número de 0 a 48"; fi
   [[ -z $GLASS_TINT || $GLASS_TINT =~ ^#[0-9A-Fa-f]{6}$ ]] || die "GLASS_TINT deve ser vazio ou uma cor #rrggbb (recebi '$GLASS_TINT')"
   if [[ -n $PALETA ]]; then
-    for c in CYAN CYAN_USER CYAN_LIGHT CYAN_BRANCH; do
+    for c in PROMPT_COLOR PROMPT_USER_COLOR PROMPT_DIR_COLOR PROMPT_BRANCH_COLOR; do
       [[ ${!c} =~ ^#[0-9A-Fa-f]{6}$ ]] || die "$c deve ser uma cor no formato #rrggbb (recebi '${!c}')"
     done
   fi
@@ -372,9 +423,17 @@ preflight() {
   SHELL_MAJOR=${SHELL_VERSION%%.*}
   [[ $SHELL_MAJOR =~ ^[0-9]+$ ]] || die "Não consegui ler a versão do GNOME Shell."
   info "Ubuntu ${os_ver:-?} · GNOME Shell $SHELL_VERSION · sessão ${XDG_SESSION_TYPE:-?}"
-  info "Paleta: ${PALETA:-nenhuma (cores e papel de parede ficam como estão)} · modo $MODO${MODO_PEDIDO:+ (pedido)}"
+  local pal_info
+  if [[ $PALETA_ORIGEM == pedida ]]; then pal_info=$PALETA
+  elif [[ -n $PALETA ]]; then pal_info="$PALETA (a da última execução, só no terminal, no prompt e no vidro)"
+  elif (( SEM_PALETA )); then pal_info="nenhuma (--sem-paleta: terminal, prompt e vidro sem cores)"
+  else pal_info="nenhuma (cores e papel de parede ficam como estão)"
+  fi
+  info "Paleta: $pal_info · modo $MODO${MODO_PEDIDO:+ (pedido)}"
   [[ ${XDG_SESSION_TYPE:-} == wayland ]] || warn "Sessão não é Wayland; o script foi testado para Wayland."
-  (( SHELL_MAJOR >= 47 )) || warn "GNOME < 47 não tem accent-color nativo: só o tema Yaru será trocado."
+  if (( SHELL_MAJOR < 47 )) && [[ -n $ACCENT ]]; then
+    warn "GNOME < 47 não tem accent-color nativo: só o tema Yaru será trocado."
+  fi
   (( SHELL_MAJOR >= 49 )) && info "GNOME $SHELL_MAJOR não tem sessão X11: extensões novas exigem logout/login."
 
   # Estado anterior, gravado no backup para a restauração
@@ -396,7 +455,7 @@ ensure_universe() {
 install_packages() {
   step "Pacotes do sistema (APT oficial)"
   local want=("${PACKAGES[@]}") missing=() installable=() p
-  if [[ -n $PALETA ]]; then want+=(starship); fi   # o prompt só é configurado com uma paleta
+  if [[ -n $PALETA ]]; then want+=(starship); fi   # o prompt só é configurado com uma paleta (pedida ou lembrada)
   [[ $TERMINAL_APP == ptyxis ]] || want+=(ghostty)
   for p in "${want[@]}"; do pkg_installed "$p" || missing+=("$p"); done
 
@@ -410,7 +469,7 @@ install_packages() {
     for p in "${missing[@]}"; do
       if apt_has_candidate "$p"; then installable+=("$p"); else warn "Pacote indisponível nos repositórios: $p"; fi
     done
-    # Se nada além do Ghostty (prévia no universe) foi encontrado, o APT está com problema: melhor parar
+    # Nada instalável e não faltava só o Ghostty (que pode mesmo não existir nesta versão): o APT está com problema
     if (( ${#installable[@]} == 0 )) && [[ " ${missing[*]} " != " ghostty " ]]; then
       die "O APT não encontrou nenhum dos pacotes. Verifique a internet e rode 'sudo apt update'."
     fi
@@ -464,8 +523,8 @@ EOF
 }
 
 # --- 4. Aparência ---
-apply_wallpaper() {  # o wallpaper da paleta, copiado para fora do repositório
-  [[ -n $PALETA ]] || return 0
+apply_wallpaper() {  # o wallpaper da paleta, copiado para fora do repositório; só com --paleta
+  [[ $PALETA_ORIGEM == pedida ]] || return 0
   local src=$SCRIPT_DIR/wlppr/$P_WALLPAPER dest=$WALLPAPER_DIR/$P_WALLPAPER uri
   if [[ ! -f $src ]]; then
     warn "Wallpaper da paleta não encontrado em $(tildify "$src"); papel de parede mantido"
@@ -481,6 +540,7 @@ apply_wallpaper() {  # o wallpaper da paleta, copiado para fora do repositório
 apply_appearance() {
   step "Aparência: modo, destaque, papel de parede e fontes"
   local iface=org.gnome.desktop.interface suffix="" scheme=default variant theme="" cur icons
+  remember_palette
   if [[ $MODO == escuro ]]; then suffix=-dark scheme=prefer-dark; fi
   if [[ -n $MODO_PEDIDO ]]; then
     gset $iface color-scheme "'$scheme'"
@@ -788,7 +848,7 @@ install_dock_peek() {
   APPLIED+=("Dock aparece por ${secs}s ao trocar de área de trabalho")
 }
 install_extensions() {
-  step "Extensões: Blur my Shell e Clipboard Indicator"
+  step "Extensões: Blur my Shell, Clipboard Indicator e dock-peek"
   remove_retired_extensions
   mkdir -p "$EXT_DIR"
   local uuid ver
@@ -928,17 +988,17 @@ bms_set() {  # bms_set COMPONENTE CHAVE VALOR: só grava se a chave existir nest
   xset "$EXT_BLUR" "$s" "$2" "$3"
 }
 configure_blur() {
-  local dir s=org.gnome.shell.extensions.blur-my-shell c k
+  local dir s=org.gnome.shell.extensions.blur-my-shell c k vidro=1
   local p=$BLUR_PIPELINE pd=$BLUR_PIPELINE_DOCK pp=$BLUR_PIPELINE_POPUP
   dir=$(ext_schemadir "$EXT_BLUR")
   if ! blur_has_effects; then
     info "Esta versão do Blur my Shell não tem os efeitos do 'Vidro'; usando o pipeline padrão dela"
-    p=pipeline_default pd=pipeline_default pp=pipeline_default
+    p=pipeline_default pd=pipeline_default pp=pipeline_default vidro=0
   elif blur_pipeline "$dir"; then
     ok "Pipelines: Liquid Glass claro, vidro dos menus e vidro fosco"
   else
     warn "Pipelines do vidro não criados; usando o pipeline padrão da extensão"
-    p=pipeline_default pd=pipeline_default pp=pipeline_default
+    p=pipeline_default pd=pipeline_default pp=pipeline_default vidro=0
   fi
   # Onde cada vidro vai, à moda do macOS:
   #   Liquid Glass claro   barra de cima, dock e pastas de apps
@@ -969,10 +1029,16 @@ configure_blur() {
            screenshot resize-popups candidates keyboard; do
     bms_set popup "blur-$k" true
   done
-  ok "Liquid Glass claro: barra de cima, dock e pastas (desfoque $GLASS_BLUR${GLASS_TINT:+, tom $GLASS_TINT})"
-  ok "Vidro dos menus com véu ${MODO}${GLASS_VEIL:+ ($GLASS_VEIL)}: menus, Configurações rápidas, notificações, Alt+Tab, volume/brilho e diálogos"
-  ok "Vidro fosco: visão geral, tela de bloqueio e captura de tela${GLASS_VEIL:+ (véu de 10% de $GLASS_VEIL)}"
+  if (( vidro )); then
+    ok "Liquid Glass claro: barra de cima, dock e pastas (desfoque $GLASS_BLUR${GLASS_TINT:+, tom $GLASS_TINT})"
+    ok "Vidro dos menus com véu ${MODO}${GLASS_VEIL:+ ($GLASS_VEIL)}: menus, Configurações rápidas, notificações, Alt+Tab, volume/brilho e diálogos"
+    ok "Vidro fosco: visão geral, tela de bloqueio e captura de tela${GLASS_VEIL:+ (véu de 10% de $GLASS_VEIL)}"
+  else
+    ok "Blur padrão do Blur my Shell na barra de cima, dock, pastas, menus, visão geral, tela de bloqueio e captura de tela"
+  fi
+  local fosco="visão geral, tela de bloqueio e captura de tela"
   if [[ $TERMINAL_BLUR == 1 ]]; then
+    fosco="visão geral, tela de bloqueio, captura de tela e atrás do terminal"
     # Blur atrás da janela do terminal: o fundo translúcido dele vira vidro fosco
     xset "$EXT_BLUR" "$s.applications" blur true
     xset "$EXT_BLUR" "$s.applications" enable-all false
@@ -983,8 +1049,12 @@ configure_blur() {
     xset "$EXT_BLUR" "$s.applications" pipeline "'$p'"
     ok "Blur atrás do terminal ($(terminal_wm_class))"
   fi
-  APPLIED+=("Liquid Glass na barra de cima, dock, pastas, menus, notificações, Alt+Tab e volume/brilho")
-  APPLIED+=("Vidro fosco na visão geral, tela de bloqueio, captura de tela e atrás do terminal")
+  if (( vidro )); then
+    APPLIED+=("Liquid Glass na barra de cima, dock, pastas, menus, notificações, Alt+Tab e volume/brilho")
+    APPLIED+=("Vidro fosco na $fosco")
+  else
+    APPLIED+=("Blur padrão do Blur my Shell na barra de cima, dock, pastas, menus, $fosco")
+  fi
 }
 configure_clipboard() {
   local s=org.gnome.shell.extensions.clipboard-indicator
@@ -1045,8 +1115,12 @@ configure_ptyxis() {
     return 0
   fi
   gset $p use-system-font true          # segue a fonte monoespaçada do sistema
-  if [[ -n $PALETA || -n $MODO_PEDIDO ]]; then   # fica no modo do script, sem seguir o sistema
+  # Com paleta, o Ptyxis fica no modo do script: o prompt tem cores fixas, calculadas para esse fundo.
+  # Sem paleta não há motivo para prendê-lo, e o --sem-paleta o devolve ao modo do sistema
+  if [[ -n $PALETA ]]; then
     if [[ $MODO == claro ]]; then gset $p interface-style "'light'"; else gset $p interface-style "'dark'"; fi
+  elif (( SEM_PALETA )); then
+    greset $p interface-style
   fi
   uuid=$(gsettings get $p default-profile-uuid | tr -d "'")
   uuids=$(gsettings get $p profile-uuids)
@@ -1063,7 +1137,11 @@ configure_ptyxis() {
   fi
   local prof="org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/$uuid/"
   (( created )) && gset "$prof" label "'Padrão'"
-  if [[ -n $PALETA ]]; then gset "$prof" palette "'setup-$PALETA'"; fi
+  if [[ -n $PALETA ]]; then
+    gset "$prof" palette "'setup-$PALETA'"
+  elif (( SEM_PALETA )) && [[ $(gsettings get "$prof" palette 2>/dev/null) == "'setup-"* ]]; then
+    greset "$prof" palette                # tira só uma paleta do script; uma escolhida por você fica
+  fi
   gset "$prof" opacity "$TERMINAL_OPACITY"
   ok "Ptyxis: ${PALETA:+paleta $PALETA ($MODO), }opacidade $TERMINAL_OPACITY, perfil $uuid"
 }
@@ -1077,16 +1155,18 @@ configure_terminal() {
     if [[ $TERM_CHOICE == ghostty ]]; then printf 'org.gnome.Ptyxis.desktop:new-window\n'; fi
   } | write_managed "$CONFIG_HOME/ubuntu-xdg-terminals.list"
   strv org.gnome.shell favorite-apps add "$(terminal_desktop)"
-  APPLIED+=("Terminal $TERM_CHOICE: ${PALETA:+paleta $PALETA ($MODO), }fundo translúcido (${TERMINAL_OPACITY}) com blur; padrão no Ctrl+Alt+T")
+  local blur=""
+  if [[ $TERMINAL_BLUR == 1 ]]; then blur=" com blur"; fi
+  APPLIED+=("Terminal $TERM_CHOICE: ${PALETA:+paleta $PALETA ($MODO), }fundo translúcido (${TERMINAL_OPACITY})$blur; padrão no Ctrl+Alt+T")
 }
 
-# --- 11. Prompt do Bash (Starship) ---
+# --- 11. Prompt do Bash ---
 starship_config() {  # prompt usuário@máquina:pasta (branch)$ com as cores da paleta
   printf '# Gerado por setup-ubuntu.sh — prompt no formato do Ubuntu, paleta %s (modo %s):\n' "$PALETA" "$MODO"
   cat <<'EOF'
 #   dev@zucchi:~/pasta$            fora de repositório
 #   dev@zucchi:~/projeto (main)$   dentro de um repositório git
-# Cores: as da paleta ou das opções CYAN*; o setup-ubuntu.sh regenera este arquivo
+# Cores: as da paleta ou das opções PROMPT_*; o setup-ubuntu.sh regenera este arquivo
 "$schema" = "https://starship.rs/config-schema.json"
 add_newline = false
 EOF
@@ -1095,8 +1175,8 @@ EOF
 format = "$username$hostname$directory$git_branch$character"
 
 EOF
-  printf '[palettes.%s]\nsimbolo = "%s"  # CYAN\nusuario = "%s"  # CYAN_USER\npasta   = "%s"  # CYAN_LIGHT\nbranch  = "%s"  # CYAN_BRANCH\n' \
-    "$PALETA" "$CYAN" "$CYAN_USER" "$CYAN_LIGHT" "$CYAN_BRANCH"
+  printf '[palettes.%s]\nsimbolo = "%s"  # PROMPT_COLOR\nusuario = "%s"  # PROMPT_USER_COLOR\npasta   = "%s"  # PROMPT_DIR_COLOR\nbranch  = "%s"  # PROMPT_BRANCH_COLOR\n' \
+    "$PALETA" "$PROMPT_COLOR" "$PROMPT_USER_COLOR" "$PROMPT_DIR_COLOR" "$PROMPT_BRANCH_COLOR"
   cat <<'EOF'
 
 [username]
@@ -1154,9 +1234,11 @@ retire_zsh() {
   done
 }
 bashrc_block() {  # o Starship só entra com uma paleta; sem ela o Bash fica com o prompt do Ubuntu
+  printf '# Gerado por setup-ubuntu.sh — personalize fora deste bloco.\n'
+  if [[ -n $PALETA ]]; then
+    printf '# Mantenha-o no fim do arquivo: o Starship precisa ser o último a definir o prompt.\n'
+  fi
   cat <<'EOF'
-# Gerado por setup-ubuntu.sh — personalize fora deste bloco. Mantenha-o no fim do arquivo:
-# o Starship precisa ser o último a definir o prompt.
 if [[ $- == *i* ]]; then
   bind 'set colored-stats on'              # lista de completions com as cores do ls
   bind 'set colored-completion-prefix on'  # destaca nas completions o trecho já digitado
@@ -1178,7 +1260,7 @@ configure_shell() {
   retire_zsh
   bashrc_block | upsert_block "$HOME/.bashrc"
   if [[ -z $PALETA ]]; then
-    info "Sem --paleta, o Starship não é configurado: o Bash fica com o prompt do Ubuntu"
+    info "Sem paleta, o Starship não é configurado: o Bash fica com o prompt do Ubuntu"
     APPLIED+=("Bash com completions coloridas (prompt do Ubuntu)")
     return 0
   fi
@@ -1202,8 +1284,15 @@ summary() {
   printf '\n%sBackup:%s %s\n' "$C_B" "$C_0" "$(tildify "$BACKUP_DIR")"
   printf '  Para desfazer: %s --restore   (volta ao primeiro backup: %s)\n' "$0" "$(tildify "$BACKUP_ROOT/original")"
   printf '\n%sJá valem agora:%s aparência, fontes, luz noturna, dock, Alt+Tab, terminal e prompt (nos terminais novos).\n' "$C_B" "$C_0"
-  if [[ -n $PALETA ]]; then
-    printf 'Terminal, prompt e menus ficam no modo %s. Para trocar, rode de novo com --claro ou --escuro.\n' "$MODO"
+  # O que tem cor calculada para um modo não acompanha uma troca feita depois pelo GNOME
+  local fixos=""
+  if ext_schemadir "$EXT_BLUR" >/dev/null; then
+    if [[ -n $PALETA ]]; then fixos="Terminal, prompt e vidro dos menus ficam"; else fixos="O vidro dos menus fica"; fi
+  elif [[ -n $PALETA ]]; then
+    fixos="Terminal e prompt ficam"
+  fi
+  if [[ -n $fixos ]]; then
+    printf '%s no modo %s. Se trocar o modo depois, rode o script de novo (ou use --claro/--escuro).\n' "$fixos" "$MODO"
   fi
   if (( ${#NEED_RELOGIN[@]} )); then
     local joined
@@ -1299,7 +1388,7 @@ restore() {
   printf '\nFaça logout/login para o Shell recarregar as extensões.\n'
 }
 
-usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; }
 
 main() {
   local restore_dir="" restoring=0
@@ -1312,6 +1401,7 @@ main() {
         if [[ -n ${2:-} && $2 != -* ]]; then restore_dir=$2; shift; fi ;;
       --paleta) [[ -n ${2:-} ]] || die "--paleta precisa de um nome (veja --listar-paletas)"; PALETA=$2; shift ;;
       --paleta=*) PALETA=${1#--paleta=} ;;
+      --sem-paleta) SEM_PALETA=1 ;;
       --escuro | --claro)
         [[ -z $MODO_PEDIDO || $MODO_PEDIDO == "${1#--}" ]] || die "Use --escuro ou --claro, não os dois"
         MODO_PEDIDO=${1#--} ;;
@@ -1320,7 +1410,8 @@ main() {
     shift
   done
   if (( restoring )); then restore "$restore_dir"; return 0; fi
-  # Paleta inexistente para tudo antes de qualquer mudança
+  # Paleta inexistente ou pedido contraditório param tudo antes de qualquer mudança
+  if [[ -n $PALETA ]] && (( SEM_PALETA )); then die "Use --paleta ou --sem-paleta, não os dois"; fi
   if [[ -n $PALETA ]] && ! paleta_dados "$PALETA" escuro; then
     die "Paleta inexistente: $PALETA. Disponíveis: ${PALETAS[*]} (veja --listar-paletas)"
   fi

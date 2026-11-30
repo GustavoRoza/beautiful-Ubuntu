@@ -1,6 +1,6 @@
 # Documentação do beautiful-Ubuntu
 
-O repositório tem um único script, [`setup-ubuntu.sh`](../setup-ubuntu.sh), que personaliza o Ubuntu 26.04 LTS (GNOME 50, Wayland) em 12 etapas. Esta pasta explica o que ele faz e como evoluí-lo.
+O repositório tem um script, [`setup-ubuntu.sh`](../setup-ubuntu.sh), que personaliza o Ubuntu 26.04 LTS (GNOME 50, Wayland) em 12 etapas, e uma ferramenta de desenvolvimento, [`tools/extrair-paletas.py`](../tools/extrair-paletas.py), que tira dos wallpapers de `wlppr/` as paletas gravadas no script. Esta pasta explica o que os dois fazem e como evoluí-los.
 
 ## Índice
 
@@ -31,14 +31,15 @@ O repositório tem um único script, [`setup-ubuntu.sh`](../setup-ubuntu.sh), qu
 O backup (etapa 3) vem antes de qualquer mudança de configuração. A etapa 2 só instala pacotes, por isso pode vir antes dele.
 
 Valem na hora: modo, destaque, papel de parede, fontes, luz noturna, dock, Alt+Tab, as configurações do terminal e o prompt (nos terminais abertos depois).
-Pedem logout/login: extensões recém-instaladas (no Wayland o Shell não pode ser reiniciado).
+Pedem logout/login: extensões recém-instaladas (no Wayland o Shell não pode ser reiniciado) e, para quem usou uma versão antiga que trocava o shell para o zsh, a volta ao Bash.
 
 ## Modos de uso
 
 ```bash
-./setup-ubuntu.sh                   # aplica tudo menos cores e papel de parede
+./setup-ubuntu.sh                   # aplica tudo; mantém a última paleta no terminal, no prompt e no vidro
 ./setup-ubuntu.sh --paleta azul     # também as cores e o wallpaper da paleta azul
-./setup-ubuntu.sh --claro           # modo claro (vale com ou sem --paleta)
+./setup-ubuntu.sh --sem-paleta      # esquece a paleta e tira as cores do terminal, do prompt e do vidro
+./setup-ubuntu.sh --claro           # modo claro (vale com ou sem paleta)
 ./setup-ubuntu.sh --listar-paletas
 ./setup-ubuntu.sh --restore [DIR]   # restaura um backup (padrão: o primeiro já feito)
 ./setup-ubuntu.sh --help

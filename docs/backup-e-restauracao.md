@@ -58,7 +58,7 @@ Sem argumento, usa `~/setup-ubuntu-backup/original`, ou seja, o estado de antes 
 
 No fim, peça logout/login para o Shell recarregar as extensões.
 
-O wallpaper copiado para `~/.local/share/backgrounds/` entra no `files.tsv` como qualquer arquivo gerado, então o `--restore` o apaga. Backups feitos antes de `/org/gnome/desktop/background/` entrar em `DCONF_PATHS` não têm essa seção; a cadeia de backups resolve isso, porque o primeiro backup posterior que a registrou guarda o papel de parede de antes da primeira mudança.
+O wallpaper copiado para `~/.local/share/backgrounds/` entra no `files.tsv` como qualquer arquivo gerado, então o `--restore` o apaga. O mesmo vale para a paleta lembrada (`~/.config/setup-ubuntu/paleta`): depois de restaurar o backup original, a próxima execução sem `--paleta` roda sem cores. Backups feitos antes de `/org/gnome/desktop/background/` entrar em `DCONF_PATHS` não têm essa seção; a cadeia de backups resolve isso, porque o primeiro backup posterior que a registrou guarda o papel de parede de antes da primeira mudança.
 
 ## Limitações conhecidas
 
