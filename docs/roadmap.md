@@ -50,4 +50,4 @@ Ao implementar um item, marque-o aqui, documente em [etapas.md](etapas.md) e sig
 - [x] **2026-11-28:** paletas tiradas dos wallpapers de `wlppr/` (`--paleta`, `--listar-paletas`, `tools/extrair-paletas.py`), com o papel de parede aplicado em `picture-uri` e `picture-uri-dark`. Sem `--paleta` o script não mexe mais em cores.
 - [x] **2026-11-28:** modo claro: `--escuro` e `--claro`, com variante clara de cada paleta para terminal e Starship e o véu dos menus seguindo o modo.
 - [x] **2026-11-29:** a paleta fica lembrada (`~/.config/setup-ubuntu/paleta`): rodar sem `--paleta` mantém as cores no terminal, no prompt e no vidro, sem regravar destaque nem papel de parede, e `--sem-paleta` as tira. As cores do prompt passaram a se chamar `PROMPT_*` (os nomes `CYAN*` ainda valem).
-- [x] **2026-11-29:** rolar o mouse sobre a dock troca de área de trabalho (`scroll-action 'switch-workspace'`).
+- [x] **2026-11-29:** rolar o mouse sobre a dock troca de área de trabalho (`scroll-action 'switch-workspace'`), também sobre os ícones na dock pequena (`icon-size-fixed false`).

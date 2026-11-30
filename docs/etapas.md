@@ -104,12 +104,12 @@ Schema `org.gnome.shell.extensions.dash-to-dock`. A etapa é pulada se ele não 
 |---|---|---|
 | `dock-position` | `'BOTTOM'` | embaixo |
 | `extend-height` | `false` | flutuante e centralizada, sem "modo painel" |
-| `dash-max-icon-size` / `icon-size-fixed` | `$DOCK_ICON_SIZE` / `true` | tamanho fixo dos ícones |
+| `dash-max-icon-size` | `$DOCK_ICON_SIZE` | tamanho máximo dos ícones |
 | `dock-fixed` / `autohide` / `intellihide` | `false` / `true` / `true` | auto-ocultar |
 | `intellihide-mode` | `'ALL_WINDOWS'` | esconde quando qualquer janela encosta nela |
 | `transparency-mode` / `custom-background-color` | `'DEFAULT'` / `false` | o fundo fica por conta do Blur my Shell |
 | `isolate-workspaces` | `true` | só os apps da área atual |
-| `scroll-action` | `'switch-workspace'` | rolar o mouse em qualquer ponto da dock, ícones inclusive, troca de área (para cima: a anterior; para baixo: a seguinte). Não vale na visão geral, e há 250 ms entre uma troca e outra, para o touchpad não pular várias áreas |
+| `icon-size-fixed` / `scroll-action` | `false` / `'switch-workspace'` | rolar o mouse em qualquer ponto da dock, ícones inclusive, troca de área (para cima: a anterior; para baixo: a seguinte). Não vale na visão geral, e há 250 ms entre uma troca e outra, para o touchpad não pular várias áreas. Com `icon-size-fixed false`, os ícones ficam em `$DOCK_ICON_SIZE` e só diminuem se não couberem na largura da tela, em vez de virar uma lista que rola |
 
 ## 8. Extensões — `install_extensions`
 
