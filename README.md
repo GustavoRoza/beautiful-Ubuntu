@@ -7,7 +7,7 @@ Um script que deixa o **Ubuntu 26.04 LTS (GNOME 50, Wayland)** mais bonito e agr
 - **Paletas dos wallpapers:** com `--paleta`, as cores de um dos wallpapers de `wlppr/` viram o destaque do GNOME, o tema Yaru, o terminal, o prompt e o tom do vidro, e o próprio wallpaper vira o papel de parede. A paleta fica lembrada: rodar de novo sem `--paleta` a mantém, e `--sem-paleta` a tira. `--escuro` e `--claro` escolhem o modo.
 - **Aparência:** fontes Inter (interface) e Hack (monoespaçada). Sem paleta, as cores do sistema ficam como estão.
 - **Efeito de vidro:** "Liquid Glass" na barra de cima, na dock, nos menus e nas notificações; vidro fosco na visão geral, na tela de bloqueio e atrás do terminal (via Blur my Shell).
-- **Dock:** embaixo, centralizada, com auto-ocultar inteligente, mostra só os apps da área de trabalho atual e aparece por um instante quando você troca de área.
+- **Dock:** embaixo, centralizada, com auto-ocultar inteligente, mostra só os apps da área de trabalho atual, troca de área com a rolagem do mouse e aparece por um instante quando você troca de área.
 - **Uso diário:** Alt+Tab só da área atual, histórico da área de transferência em Super+V, luz noturna automática do pôr ao nascer do sol.
 - **Terminal:** Ghostty (ou Ptyxis) translúcido; com `--paleta`, o tema dela e o prompt Starship no mesmo tom. O Bash de sempre, com completions coloridas.
 - **Pode rodar de novo sem medo:** o script é idempotente, faz backup antes de mudar qualquer coisa e desfaz tudo com `--restore`.

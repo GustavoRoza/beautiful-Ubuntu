@@ -109,6 +109,7 @@ Schema `org.gnome.shell.extensions.dash-to-dock`. A etapa é pulada se ele não 
 | `intellihide-mode` | `'ALL_WINDOWS'` | esconde quando qualquer janela encosta nela |
 | `transparency-mode` / `custom-background-color` | `'DEFAULT'` / `false` | o fundo fica por conta do Blur my Shell |
 | `isolate-workspaces` | `true` | só os apps da área atual |
+| `scroll-action` | `'switch-workspace'` | rolar o mouse em qualquer ponto da dock, ícones inclusive, troca de área (para cima: a anterior; para baixo: a seguinte). Não vale na visão geral, e há 250 ms entre uma troca e outra, para o touchpad não pular várias áreas |
 
 ## 8. Extensões — `install_extensions`
 
