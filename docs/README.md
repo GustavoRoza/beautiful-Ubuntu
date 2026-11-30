@@ -46,4 +46,4 @@ Pedem logout/login: extensões recém-instaladas (no Wayland o Shell não pode s
 ./setup-ubuntu.sh --help
 ```
 
-As paletas vêm de [`tools/extrair-paletas.py`](../tools/extrair-paletas.py), que precisa do Pillow (`python3-pil`). Depois de pôr um wallpaper novo em `wlppr/`, rode `tools/extrair-paletas.py --previa previa.html` para conferir e `tools/extrair-paletas.py --atualizar` para gravar no script.
+As paletas vêm de [`tools/extrair-paletas.py`](../tools/extrair-paletas.py), que precisa do Pillow (`python3-pil`). Depois de pôr um wallpaper novo em `wlppr/` (ou um par `NOME_escuro` + `NOME_claro`, que vira uma paleta só, com uma imagem para cada modo), rode `tools/extrair-paletas.py --previa previa.html` para conferir e `tools/extrair-paletas.py --atualizar` para gravar no script.

@@ -2,7 +2,7 @@
 
 ## O que é
 
-Um único script Bash, `setup-ubuntu.sh`, que personaliza o **Ubuntu 26.04 LTS (GNOME 50, Wayland)**: fontes Inter e Hack, vidro do Blur my Shell, dock, Alt+Tab por área, clipboard e luz noturna. Com `--paleta NOME`, aplica as cores de um wallpaper de `wlppr/` (destaque nativo, Ghostty/Ptyxis, prompt Starship, tom do vidro) e o próprio wallpaper; `--escuro`/`--claro` escolhem o modo. A paleta fica lembrada em `~/.config/setup-ubuntu/paleta`: sem `--paleta`, ela continua no terminal, no prompt e no vidro, mas destaque, tema e papel de parede não são regravados; `--sem-paleta` a esquece. Sem paleta nenhuma, não mexe em cores nem no papel de parede.
+Um único script Bash, `setup-ubuntu.sh`, que personaliza o **Ubuntu 26.04 LTS (GNOME 50, Wayland)**: fontes Inter e Hack, vidro do Blur my Shell, dock, Alt+Tab por área, clipboard e luz noturna. Com `--paleta NOME`, aplica as cores de um wallpaper de `wlppr/` (destaque nativo, Ghostty/Ptyxis, prompt Starship, tom do vidro) e o próprio wallpaper (na `neutro`, um par preto/branco, um para cada modo: o GNOME troca junto com o modo); `--escuro`/`--claro` escolhem o modo. A paleta fica lembrada em `~/.config/setup-ubuntu/paleta`: sem `--paleta`, ela continua no terminal, no prompt e no vidro, mas destaque, tema e papel de parede não são regravados; `--sem-paleta` a esquece. Sem paleta nenhuma, não mexe em cores nem no papel de parede.
 **Objetivo:** melhorar o script aos poucos para deixar o Ubuntu cada vez mais bonito. As ideias estão em `docs/roadmap.md`.
 
 ## Idioma
@@ -12,8 +12,8 @@ Comentários, mensagens do script, documentação e commits em **português do B
 ## Mapa
 
 - `setup-ubuntu.sh`: arquivo único, com uma função por etapa (12 etapas chamadas por `main()`).
-- `tools/extrair-paletas.py`: tira as paletas (variantes escura e clara) dos wallpapers de `wlppr/` e grava o bloco entre `# >>> paletas` e `# <<< paletas <<<` do script (`--atualizar`). Precisa do Pillow; o script não. Esse bloco não se edita à mão.
-- `wlppr/`: os wallpapers, um por paleta.
+- `tools/extrair-paletas.py`: tira as paletas (variantes escura e clara) dos wallpapers de `wlppr/` (um par `NOME_escuro`/`NOME_claro` vira uma paleta só; imagem sem cor vira a `neutro`, em cinzas) e grava o bloco entre `# >>> paletas` e `# <<< paletas <<<` do script (`--atualizar`). Precisa do Pillow; o script não. Esse bloco não se edita à mão.
+- `wlppr/`: os wallpapers, um por paleta (ou um par `_escuro`/`_claro`, como na `neutro`).
 - `docs/`: `etapas.md` (o que cada etapa faz), `configuracao.md` (parâmetros, paleta lembrada e variáveis de ambiente), `extensoes.md`, `backup-e-restauracao.md`, `arquitetura.md` (funções utilitárias, armadilhas, checklist de etapa nova), `decisoes.md` (o porquê das escolhas), `roadmap.md`.
 
 ## Regras ao mexer no script
