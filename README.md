@@ -4,7 +4,7 @@ Um script que deixa o **Ubuntu 26.04 LTS (GNOME 50, Wayland)** mais bonito e agr
 
 ## O que ele faz
 
-- **Paletas dos wallpapers:** com `--paleta`, as cores de um dos wallpapers de `wlppr/` viram o destaque do GNOME, o tema Yaru, o terminal, o prompt e o tom do vidro, e o próprio wallpaper vira o papel de parede.
+- **Paletas dos wallpapers:** com `--paleta`, as cores de um dos wallpapers de `wlppr/` viram o destaque do GNOME, o tema Yaru, o terminal, o prompt e o tom do vidro, e o próprio wallpaper vira o papel de parede. A `neutro`, em preto e branco, tem um wallpaper para cada modo, e o GNOME troca entre eles sozinho.
 - **Aparência:** fontes Inter (interface) e Hack (monoespaçada). Sem paleta, as cores do sistema ficam como estão.
 - **Efeito de vidro:** "Liquid Glass" na barra de cima, na dock, nos menus e nas notificações; vidro fosco na visão geral e atrás do terminal (via Blur my Shell).
 - **Dock:** embaixo, centralizada, com auto-ocultar inteligente, mostra só os apps da área de trabalho atual, troca de área com a rolagem do mouse e aparece por um instante quando você troca de área.
@@ -51,10 +51,12 @@ Toda execução aplica a personalização inteira (fontes, vidro, dock, Alt+Tab,
 ./setup-ubuntu.sh                            # aplica tudo sem mexer nas cores nem no papel de parede
                                              # (se você já usou --paleta antes, veja "paleta lembrada")
 
-# ── Com paleta: amarelo, azul, ciano, verde ou vermelho ─────────────────────────
+# ── Com paleta: amarelo, azul, ciano, neutro, verde ou vermelho ──────────────────
 ./setup-ubuntu.sh --paleta azul              # destaque, tema, terminal, prompt, vidro e papel de parede
 ./setup-ubuntu.sh --paleta=azul              # o mesmo, escrito com "="
 ./setup-ubuntu.sh --paleta verde             # trocar de paleta é só rodar de novo com outra
+./setup-ubuntu.sh --paleta neutro            # preto e branco: wallpaper preto no modo escuro e branco
+                                             # no claro (o GNOME troca sozinho quando o modo muda)
 
 # ── Modo claro ou escuro (com ou sem paleta) ─────────────────────────────────────
 ./setup-ubuntu.sh --escuro                   # põe o sistema no modo escuro
@@ -65,6 +67,7 @@ Toda execução aplica a personalização inteira (fontes, vidro, dock, Alt+Tab,
 ./setup-ubuntu.sh --paleta azul --escuro     # paleta azul, variante escura, sistema escuro
 ./setup-ubuntu.sh --paleta verde --claro     # paleta verde, variante clara, sistema claro
 ./setup-ubuntu.sh --claro --paleta ciano     # a ordem não importa
+./setup-ubuntu.sh --paleta neutro --claro    # preto e branco, sistema claro e papel de parede branco
 
 # ── Rodar de novo com a paleta lembrada ──────────────────────────────────────────
 ./setup-ubuntu.sh                            # a última paleta continua no terminal, no prompt e no vidro
@@ -98,11 +101,14 @@ ls ~/setup-ubuntu-backup/                    # lista os backups (um por execuç�
 
 Cada paleta sai de um wallpaper de `wlppr/` e tem uma variante escura e uma clara. Rode `./setup-ubuntu.sh --listar-paletas` para ver uma amostra das cores no terminal.
 
+A `neutro` é diferente: sai de um par de wallpapers, um preto e um branco. O script grava os dois e o GNOME mostra o do modo atual, então trocar o modo (até pelas Configurações rápidas) já troca o papel de parede. O prompt e o terminal ficam em tons de cinza, mas as cores ANSI continuam coloridas: erro em vermelho, diff em verde. O destaque é o `slate`, o cinza-azulado do GNOME (não existe um cinza puro).
+
 | Paleta | Wallpaper | Destaque do GNOME |
 |---|---|---|
 | `amarelo` | [amarelo e violeta](wlppr/wallpaper_ubuntu_8k_amarelo_violeta.png) | `yellow` |
 | `azul` | [azul e âmbar](wlppr/wallpaper_ubuntu_8k_azul_ambar.png) | `blue` |
 | `ciano` | [ciano](wlppr/wallpaper_ubuntu_8k_ciano.png) | `teal` |
+| `neutro` | [preto](wlppr/wallpaper_ubuntu_8k_neutro_escuro.png) no modo escuro e [branco](wlppr/wallpaper_ubuntu_8k_neutro_claro.png) no claro | `slate` |
 | `verde` | [verde e magenta](wlppr/wallpaper_ubuntu_8k_verde_magenta.png) | `green` |
 | `vermelho` | [vermelho e dourado](wlppr/wallpaper_ubuntu_8k_vermelho_dourado.png) | `red` |
 
@@ -115,8 +121,9 @@ A paleta fica **lembrada** em `~/.config/setup-ubuntu/paleta`. Sem `--paleta`, e
 | `./setup-ubuntu.sh` (nunca usou paleta) | não muda | não muda | sem cores de paleta | não muda |
 | `--paleta azul` | azul | o da paleta azul | azuis, na variante do modo atual | não muda |
 | `--paleta azul --claro` | azul, tema claro | o da paleta azul | azuis, variante clara | claro |
+| `--paleta neutro` | slate | os dois da `neutro`; o GNOME mostra o do modo | cinzas, na variante do modo atual | não muda |
 | `./setup-ubuntu.sh` (depois de uma paleta) | fica como está | fica como está | continuam na paleta lembrada | não muda |
-| `--claro` ou `--escuro` | o destaque fica; o tema troca para o modo | fica como está | variante do modo, se houver paleta | o pedido |
+| `--claro` ou `--escuro` | o destaque fica; o tema troca para o modo | fica como está (com a `neutro`, o GNOME passa para o wallpaper do modo) | variante do modo, se houver paleta | o pedido |
 | `--sem-paleta` | fica como está | fica como está | sem cores de paleta | não muda |
 | `--restore` | volta ao de antes | volta ao de antes | volta ao de antes | volta ao de antes |
 
@@ -134,7 +141,7 @@ A lista completa de variáveis, com padrões e valores aceitos, está em [`docs/
 
 - **Valem na hora:** modo, destaque, papel de parede, fontes, luz noturna, dock, Alt+Tab e as configurações do terminal. O prompt novo aparece nos terminais abertos depois.
 - **Pedem logout/login:** as extensões instaladas pela primeira vez (o vidro e o aviso da dock ao trocar de área). No Wayland o GNOME Shell não pode ser reiniciado, então saia da sessão e entre de novo.
-- **Trocou o modo pelo app Configurações?** As cores do terminal, do prompt e do vidro são calculadas para um modo e não acompanham a troca sozinhas. Rode `./setup-ubuntu.sh` de novo (ou já troque o modo com `--claro`/`--escuro`).
+- **Trocou o modo pelo app Configurações?** As cores do terminal, do prompt e do vidro são calculadas para um modo e não acompanham a troca sozinhas. Rode `./setup-ubuntu.sh` de novo (ou já troque o modo com `--claro`/`--escuro`). Com a `neutro`, o papel de parede é o único que acompanha a troca, porque quem o escolhe é o GNOME.
 - No fim, o script mostra um resumo do que aplicou e do que ainda depende do logout/login.
 
 ## Já rodou uma versão antiga?

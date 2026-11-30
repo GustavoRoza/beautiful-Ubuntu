@@ -96,68 +96,93 @@ readonly BLUR_PIPELINE_POPUP=pipeline_setup_glass_popup
 PALETA="" PALETA_ORIGEM="" SEM_PALETA=0 MODO_PEDIDO="" MODO=""
 GLASS_VEIL="" PAL_BG="" PAL_FG="" PAL_CURSOR="" PALETTE=()
 
-# Uma paleta por wallpaper de wlppr/, com variante escura e clara, contraste já conferido.
+# Uma paleta por wallpaper de wlppr/ (ou por par NOME_escuro/NOME_claro, um para cada modo), com
+# variante escura e clara, contraste já conferido. Uma imagem sem cor dá a paleta neutro, em cinzas.
 # Para regenerar depois de adicionar wallpapers: tools/extrair-paletas.py --atualizar
 # >>> paletas (geradas por tools/extrair-paletas.py; não edite à mão) >>>
-readonly PALETAS=(amarelo azul ciano verde vermelho)
+readonly PALETAS=(amarelo azul ciano neutro verde vermelho)
 paleta_dados() {  # paleta_dados NOME escuro|claro: define P_* com as cores já calculadas
   case $1:$2 in
     amarelo:escuro)
-      P_WALLPAPER=wallpaper_ubuntu_8k_amarelo_violeta.png P_ACCENT=yellow P_VIDRO='#f2cd25'
+      P_WALLPAPER_ESCURO=wallpaper_ubuntu_8k_amarelo_violeta.png P_WALLPAPER_CLARO=wallpaper_ubuntu_8k_amarelo_violeta.png
+      P_ACCENT=yellow P_VIDRO='#f2cd25'
       P_FUNDO='#1e0642' P_SUPERFICIE='#6518ad' P_PRIMARIA='#f2cd25' P_SECUNDARIA='#8c23e7'
       P_ACENTO='#ee4eaf' P_TEXTO='#e5e2f1' P_PASTA='#ffe88e'
       P_ANSI=('#2c1753' '#f07079' '#4fd6a5' '#f2cd25' '#5baaf4' '#a46fe9' '#66e6f7' '#d1cfdd'
               '#817c96' '#fe8f94' '#83edc2' '#ffe687' '#86c4ff' '#b68bf4' '#a6f4ff' '#f5f4fc') ;;
     amarelo:claro)
-      P_WALLPAPER=wallpaper_ubuntu_8k_amarelo_violeta.png P_ACCENT=yellow P_VIDRO='#f2cd25'
+      P_WALLPAPER_ESCURO=wallpaper_ubuntu_8k_amarelo_violeta.png P_WALLPAPER_CLARO=wallpaper_ubuntu_8k_amarelo_violeta.png
+      P_ACCENT=yellow P_VIDRO='#f2cd25'
       P_FUNDO='#f7f5fe' P_SUPERFICIE='#deceff' P_PRIMARIA='#a78c00' P_SECUNDARIA='#8512de'
       P_ACENTO='#cc2992' P_TEXTO='#272336' P_PASTA='#856f00'
       P_ANSI=('#342f44' '#c04652' '#00815d' '#846f00' '#1f74b9' '#7a43ba' '#007d8a' '#cbc9d4'
               '#726f7f' '#ac3242' '#006d4e' '#715e00' '#0062a5' '#6930a6' '#006a75' '#e8e7ee') ;;
     azul:escuro)
-      P_WALLPAPER=wallpaper_ubuntu_8k_azul_ambar.png P_ACCENT=blue P_VIDRO='#364ee8'
+      P_WALLPAPER_ESCURO=wallpaper_ubuntu_8k_azul_ambar.png P_WALLPAPER_CLARO=wallpaper_ubuntu_8k_azul_ambar.png
+      P_ACCENT=blue P_VIDRO='#364ee8'
       P_FUNDO='#19073b' P_SUPERFICIE='#271d95' P_PRIMARIA='#364ee8' P_SECUNDARIA='#e88d26'
       P_ACENTO='#cb6ed3' P_TEXTO='#e4e2f1' P_PASTA='#a3bbff'
       P_ANSI=('#26174b' '#f07079' '#4fd6a5' '#e88d26' '#6385fc' '#cb6ed3' '#66e6f7' '#d1cfdd'
               '#7f7b95' '#fe8f94' '#83edc2' '#f7a85d' '#809fff' '#db8ce2' '#a6f4ff' '#f5f4fc') ;;
     azul:claro)
-      P_WALLPAPER=wallpaper_ubuntu_8k_azul_ambar.png P_ACCENT=blue P_VIDRO='#364ee8'
+      P_WALLPAPER_ESCURO=wallpaper_ubuntu_8k_azul_ambar.png P_WALLPAPER_CLARO=wallpaper_ubuntu_8k_azul_ambar.png
+      P_ACCENT=blue P_VIDRO='#364ee8'
       P_FUNDO='#f7f5fe' P_SUPERFICIE='#cbd5ff' P_PRIMARIA='#2632ce' P_SECUNDARIA='#cf7800'
       P_ACENTO='#a74caf' P_TEXTO='#272435' P_PASTA='#171e94'
       P_ANSI=('#333042' '#c04652' '#00815d' '#a65f00' '#2c42b2' '#a74caf' '#007d8a' '#cac9d4'
               '#716f7f' '#ac3242' '#006d4e' '#8e5100' '#1f2e9f' '#94399c' '#006a75' '#e8e7ee') ;;
     ciano:escuro)
-      P_WALLPAPER=wallpaper_ubuntu_8k_ciano.png P_ACCENT=teal P_VIDRO='#08c2b6'
+      P_WALLPAPER_ESCURO=wallpaper_ubuntu_8k_ciano.png P_WALLPAPER_CLARO=wallpaper_ubuntu_8k_ciano.png
+      P_ACCENT=teal P_VIDRO='#08c2b6'
       P_FUNDO='#100855' P_SUPERFICIE='#055b76' P_PRIMARIA='#08c2b6' P_SECUNDARIA='#b62882'
       P_ACENTO='#5da2d8' P_TEXTO='#e0e4f2' P_PASTA='#79ddd3'
       P_ANSI=('#1b1c68' '#f07079' '#4fd6a5' '#e7c17c' '#5da2d8' '#d959a4' '#08c2b6' '#cdd0df'
               '#7a809a' '#fe8f94' '#83edc2' '#f7d69b' '#7eb8e6' '#e879b7' '#5fd6ca' '#f3f5fd') ;;
     ciano:claro)
-      P_WALLPAPER=wallpaper_ubuntu_8k_ciano.png P_ACCENT=teal P_VIDRO='#08c2b6'
+      P_WALLPAPER_ESCURO=wallpaper_ubuntu_8k_ciano.png P_WALLPAPER_CLARO=wallpaper_ubuntu_8k_ciano.png
+      P_ACCENT=teal P_VIDRO='#08c2b6'
       P_FUNDO='#f4f6ff' P_SUPERFICIE='#a6e2fc' P_PRIMARIA='#009f95' P_SECUNDARIA='#a50f73'
       P_ACENTO='#2f76a9' P_TEXTO='#20253a' P_PASTA='#007e76'
       P_ANSI=('#2c3147' '#c24754' '#00815d' '#8e6b23' '#2f76a9' '#a02072' '#007e76' '#c7cad5'
               '#6b6f7f' '#ae3443' '#006d4e' '#7c5a08' '#196496' '#8c0060' '#006b64' '#e6e7ef') ;;
+    neutro:escuro)
+      P_WALLPAPER_ESCURO=wallpaper_ubuntu_8k_neutro_escuro.png P_WALLPAPER_CLARO=wallpaper_ubuntu_8k_neutro_claro.png
+      P_ACCENT=slate P_VIDRO='#2e2e2e'
+      P_FUNDO='#161616' P_SUPERFICIE='#424242' P_PRIMARIA='#f5f5f5' P_SECUNDARIA='#b1b1b1'
+      P_ACENTO='#989898' P_TEXTO='#e4e4e4' P_PASTA='#dedede'
+      P_ANSI=('#242424' '#f07079' '#4fd6a5' '#e7c17c' '#5baaf4' '#c6a0f3' '#66e6f7' '#d1d1d1'
+              '#7f7f7f' '#fe8f94' '#83edc2' '#f7d69b' '#86c4ff' '#d9bbff' '#a6f4ff' '#f5f5f5') ;;
+    neutro:claro)
+      P_WALLPAPER_ESCURO=wallpaper_ubuntu_8k_neutro_escuro.png P_WALLPAPER_CLARO=wallpaper_ubuntu_8k_neutro_claro.png
+      P_ACCENT=slate P_VIDRO='#ffffff'
+      P_FUNDO='#efefef' P_SUPERFICIE='#d1d1d1' P_PRIMARIA='#161616' P_SECUNDARIA='#5d5d5d'
+      P_ACENTO='#696969' P_TEXTO='#262626' P_PASTA='#333333'
+      P_ANSI=('#333333' '#bb414e' '#007c59' '#89671d' '#196fb4' '#815ca9' '#007783' '#cacaca'
+              '#6c6c6c' '#a72d3e' '#00694b' '#775600' '#005e9e' '#6f4a96' '#00646e' '#e8e8e8') ;;
     verde:escuro)
-      P_WALLPAPER=wallpaper_ubuntu_8k_verde_magenta.png P_ACCENT=green P_VIDRO='#00d270'
+      P_WALLPAPER_ESCURO=wallpaper_ubuntu_8k_verde_magenta.png P_WALLPAPER_CLARO=wallpaper_ubuntu_8k_verde_magenta.png
+      P_ACCENT=green P_VIDRO='#00d270'
       P_FUNDO='#0e104c' P_SUPERFICIE='#056b5c' P_PRIMARIA='#00d270' P_SECUNDARIA='#b72193'
       P_ACENTO='#9b86f5' P_TEXTO='#e0e4f2' P_PASTA='#7deca1'
       P_ANSI=('#1a215e' '#f07079' '#33cf76' '#e7c17c' '#5baaf4' '#d35bb1' '#66e6f7' '#ccd0df'
               '#79819a' '#fe8f94' '#6ee295' '#f7d69b' '#86c4ff' '#e27bc2' '#a6f4ff' '#f2f5fd') ;;
     verde:claro)
-      P_WALLPAPER=wallpaper_ubuntu_8k_verde_magenta.png P_ACCENT=green P_VIDRO='#00d270'
+      P_WALLPAPER_ESCURO=wallpaper_ubuntu_8k_verde_magenta.png P_WALLPAPER_CLARO=wallpaper_ubuntu_8k_verde_magenta.png
+      P_ACCENT=green P_VIDRO='#00d270'
       P_FUNDO='#f4f6ff' P_SUPERFICIE='#a5e7d8' P_PRIMARIA='#00a355' P_SECUNDARIA='#ac108a'
       P_ACENTO='#7660cb' P_TEXTO='#202539' P_PASTA='#008042'
       P_ANSI=('#2c3246' '#c24754' '#008142' '#8e6b23' '#2175bb' '#a32c85' '#007d8a' '#c7cad5'
               '#6c7181' '#ae3443' '#006d37' '#7c5a08' '#0163a7' '#8f1473' '#006a75' '#e5e8ef') ;;
     vermelho:escuro)
-      P_WALLPAPER=wallpaper_ubuntu_8k_vermelho_dourado.png P_ACCENT=red P_VIDRO='#e8081b'
+      P_WALLPAPER_ESCURO=wallpaper_ubuntu_8k_vermelho_dourado.png P_WALLPAPER_CLARO=wallpaper_ubuntu_8k_vermelho_dourado.png
+      P_ACCENT=red P_VIDRO='#e8081b'
       P_FUNDO='#2c040e' P_SUPERFICIE='#9a0a1b' P_PRIMARIA='#e8081b' P_SECUNDARIA='#d79d1f'
       P_ACENTO='#f87301' P_TEXTO='#f2dfe1' P_PASTA='#ffa196'
       P_ANSI=('#3d131b' '#e8594f' '#4fd6a5' '#d79d1f' '#5baaf4' '#c6a0f3' '#66e6f7' '#deccce'
               '#957579' '#f57a6f' '#83edc2' '#e7b55b' '#86c4ff' '#d9bbff' '#a6f4ff' '#fcf2f3') ;;
     vermelho:claro)
-      P_WALLPAPER=wallpaper_ubuntu_8k_vermelho_dourado.png P_ACCENT=red P_VIDRO='#e8081b'
+      P_WALLPAPER_ESCURO=wallpaper_ubuntu_8k_vermelho_dourado.png P_WALLPAPER_CLARO=wallpaper_ubuntu_8k_vermelho_dourado.png
+      P_ACCENT=red P_VIDRO='#e8081b'
       P_FUNDO='#fdf4f5' P_SUPERFICIE='#ffc8c3' P_PRIMARIA='#e8081b' P_SECUNDARIA='#ba8500'
       P_ACENTO='#b65200' P_TEXTO='#312224' P_PASTA='#b21218'
       P_ANSI=('#3e2e30' '#cc3e37' '#00815d' '#946900' '#1f74b9' '#8560ae' '#007d8a' '#d4c7c8'
@@ -369,7 +394,11 @@ list_palettes() {
         printf '%s ' "$cor"
       fi
     done
-    printf '  %s\n' "$P_WALLPAPER"
+    if [[ $P_WALLPAPER_CLARO == "$P_WALLPAPER_ESCURO" ]]; then
+      printf '  %s\n' "$P_WALLPAPER_ESCURO"
+    else
+      printf '  %s (escuro) e %s (claro)\n' "$P_WALLPAPER_ESCURO" "$P_WALLPAPER_CLARO"
+    fi
   done
   if [[ -s $PALETA_ESTADO ]]; then
     printf '\nÚltima paleta aplicada: %s (rodar sem --paleta a mantém; --sem-paleta tira)\n' "$(<"$PALETA_ESTADO")"
@@ -573,19 +602,30 @@ EOF
 }
 
 # --- 4. Aparência ---
-apply_wallpaper() {  # o wallpaper da paleta, copiado para fora do repositório; só com --paleta
+apply_wallpaper() {  # os wallpapers da paleta, copiados para fora do repositório; só com --paleta
   [[ $PALETA_ORIGEM == pedida ]] || return 0
-  local src=$SCRIPT_DIR/wlppr/$P_WALLPAPER dest=$WALLPAPER_DIR/$P_WALLPAPER uri
-  if [[ ! -f $src ]]; then
-    warn "Wallpaper da paleta não encontrado em $(tildify "$src"); papel de parede mantido"
-    return 0
+  local claro=$P_WALLPAPER_CLARO escuro=$P_WALLPAPER_ESCURO f uris
+  for f in "$claro" "$escuro"; do
+    if [[ ! -f $SCRIPT_DIR/wlppr/$f ]]; then
+      warn "Wallpaper da paleta não encontrado em $(tildify "$SCRIPT_DIR/wlppr/$f"); papel de parede mantido"
+      return 0
+    fi
+  done
+  write_managed "$WALLPAPER_DIR/$claro" <"$SCRIPT_DIR/wlppr/$claro"
+  [[ $escuro == "$claro" ]] || write_managed "$WALLPAPER_DIR/$escuro" <"$SCRIPT_DIR/wlppr/$escuro"
+  # O GNOME mostra picture-uri no modo claro e picture-uri-dark no escuro, e troca sozinho junto
+  # com o modo. Numa paleta de um wallpaper só, as duas chaves recebem o mesmo arquivo
+  uris=$("$SETUP_PYTHON" -I -c 'import pathlib, sys; print(*(pathlib.Path(a).as_uri() for a in sys.argv[1:]), sep="\n")' \
+         "$WALLPAPER_DIR/$claro" "$WALLPAPER_DIR/$escuro")
+  gset org.gnome.desktop.background picture-uri "'${uris%%$'\n'*}'"
+  gset org.gnome.desktop.background picture-uri-dark "'${uris#*$'\n'}'"
+  if [[ $escuro == "$claro" ]]; then
+    ok "Papel de parede: $claro (modos claro e escuro)"
+    APPLIED+=("Papel de parede da paleta $PALETA")
+  else
+    ok "Papel de parede: $claro no modo claro e $escuro no escuro (o GNOME troca junto com o modo)"
+    APPLIED+=("Papel de parede da paleta $PALETA, um para cada modo (o GNOME troca sozinho junto com o modo)")
   fi
-  write_managed "$dest" <"$src"
-  uri=$("$SETUP_PYTHON" -I -c 'import pathlib, sys; print(pathlib.Path(sys.argv[1]).as_uri())' "$dest")
-  gset org.gnome.desktop.background picture-uri "'$uri'"
-  gset org.gnome.desktop.background picture-uri-dark "'$uri'"
-  ok "Papel de parede: $P_WALLPAPER (modos claro e escuro)"
-  APPLIED+=("Papel de parede da paleta $PALETA")
 }
 apply_appearance() {
   step "Aparência: modo, destaque, papel de parede e fontes"

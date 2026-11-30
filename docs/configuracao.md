@@ -5,14 +5,14 @@
 | Parâmetro | Efeito |
 |---|---|
 | *(nenhum)* | aplica tudo. Se uma execução anterior usou `--paleta`, a paleta dela continua no que o script gera por inteiro (terminal, prompt e vidro); destaque, tema GTK e papel de parede ficam como estão. Sem paleta anterior, nada de cores |
-| `--paleta NOME` | aplica também a paleta: destaque do GNOME, tema GTK, terminal, prompt do Bash, tom do vidro e o wallpaper dela. A paleta fica lembrada para as próximas execuções |
+| `--paleta NOME` | aplica também a paleta: destaque do GNOME, tema GTK, terminal, prompt do Bash, tom do vidro e o wallpaper dela (na `neutro`, um para cada modo). A paleta fica lembrada para as próximas execuções |
 | `--sem-paleta` | esquece a paleta lembrada e tira as cores dela do terminal (paleta `setup-*` e modo fixo do Ptyxis), do prompt (volta o do Ubuntu) e do vidro. Destaque, tema GTK e papel de parede ficam como estão |
 | `--escuro`, `--claro` | troca o modo do sistema (`color-scheme`), com ou sem paleta; com paleta, escolhe a variante dela. Sem nenhum dos dois, o modo atual é mantido e a paleta usa a variante dele |
-| `--listar-paletas` | mostra os nomes, uma amostra das cores (num terminal com cor), o wallpaper de cada paleta e a paleta lembrada |
+| `--listar-paletas` | mostra os nomes, uma amostra das cores (num terminal com cor), o wallpaper de cada paleta (os dois, na `neutro`) e a paleta lembrada |
 | `--restore [DIR]` | volta a um backup (padrão: o primeiro) |
 | `--help` | mostra o uso |
 
-Paletas disponíveis: `amarelo`, `azul`, `ciano`, `verde` e `vermelho`, uma por wallpaper de `wlppr/`. Um nome que não existe, ou `--paleta` junto com `--sem-paleta`, faz o script parar antes de alterar qualquer coisa.
+Paletas disponíveis: `amarelo`, `azul`, `ciano`, `neutro`, `verde` e `vermelho`, tiradas dos wallpapers de `wlppr/`. A `neutro` (preto e branco) vem de um par, `wallpaper_ubuntu_8k_neutro_escuro.png` e `…_claro.png`: o escuro vai em `picture-uri-dark` e o claro em `picture-uri`, e o GNOME mostra o do modo atual. Nas outras, o mesmo wallpaper vai nas duas chaves. Um nome que não existe, ou `--paleta` junto com `--sem-paleta`, faz o script parar antes de alterar qualquer coisa.
 
 ```bash
 ./setup-ubuntu.sh --paleta azul               # paleta azul no modo atual do sistema
@@ -26,7 +26,7 @@ DOCK_ICON_SIZE=36 ./setup-ubuntu.sh           # muda a dock e mantém a paleta v
 
 O nome da última paleta aplicada fica em `~/.config/setup-ubuntu/paleta`. Esse é o único estado que o script guarda entre execuções (as variáveis de ambiente abaixo não são salvas). O arquivo entra no backup como qualquer arquivo gerado, então o `--restore` o desfaz.
 
-Sem `--paleta`, a paleta lembrada vale só no que o script **regenera a cada execução**: o tema do terminal, o prompt e os pipelines do vidro. Sem ela, esses arquivos sairiam sem cor e destoariam do resto. O destaque, o tema GTK e o papel de parede são configurações do sistema: só um `--paleta` explícito os grava, então uma mudança que você fez depois no app Configurações continua valendo. O modo segue a regra de sempre (o de `--escuro`/`--claro` ou o atual do sistema), por isso rodar de novo depois de trocar o modo no GNOME também acerta as cores do terminal e do prompt.
+Sem `--paleta`, a paleta lembrada vale só no que o script **regenera a cada execução**: o tema do terminal, o prompt e os pipelines do vidro. Sem ela, esses arquivos sairiam sem cor e destoariam do resto. O destaque, o tema GTK e o papel de parede são configurações do sistema: só um `--paleta` explícito os grava, então uma mudança que você fez depois no app Configurações continua valendo. (Com a `neutro`, o papel de parede acompanha a troca de modo mesmo assim, porque o script já gravou os dois e quem escolhe entre eles é o GNOME.) O modo segue a regra de sempre (o de `--escuro`/`--claro` ou o atual do sistema), por isso rodar de novo depois de trocar o modo no GNOME também acerta as cores do terminal e do prompt.
 
 Se a paleta lembrada deixar de existir (um wallpaper saiu de `wlppr/`), o script avisa, segue sem paleta e apaga o registro.
 
@@ -60,7 +60,7 @@ DOCK_PEEK_MS=0 ./setup-ubuntu.sh      # desliga e remove a extensão dock-peek
 | `TERMINAL_BLUR` | `1` | `0` \| `1` | `1` liga o blur atrás da janela do terminal (Blur my Shell › Aplicativos) |
 | `DOCK_ICON_SIZE` | `40` | `16`–`128` (pixels) | tamanho dos ícones da dock (máximo: só diminuem se não couberem na tela) |
 | `GLASS_BLUR` | `10` | `0`–`48` | desfoque do vidro da barra de cima, da dock e das pastas de apps (`0` = transparente, `48` = fosco) |
-| `GLASS_TINT` | *(vazio)* | vazio \| `#rrggbb` | tom desse vidro; vazio = a primária da variante escura da paleta (a mesma nos dois modos) ou, sem paleta, só um véu branco leve |
+| `GLASS_TINT` | *(vazio)* | vazio \| `#rrggbb` | tom desse vidro; vazio = a primária da variante escura da paleta (a mesma nos dois modos; na `neutro`, grafite no escuro e branco no claro) ou, sem paleta, só um véu branco leve |
 | `DOCK_PEEK_MS` | `1500` | ms | por quanto tempo a dock aparece ao trocar de área (`0` desliga) |
 | `NIGHT_LIGHT_TEMP` | `3500` | `1700`–`6500` (Kelvin) | temperatura da luz noturna (o padrão do GNOME, 2700, é bem alaranjado) |
 | `USE_LOCATION` | `1` | `0` \| `1` | `1` liga a localização com precisão de cidade, para calcular o pôr do sol |

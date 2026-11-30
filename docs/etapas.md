@@ -14,18 +14,20 @@ A paleta lembrada fica em `~/.config/setup-ubuntu/paleta` (ver [configuracao.md]
 
 ## Paletas
 
-Cada wallpaper de `wlppr/` tem uma paleta, calculada por [`tools/extrair-paletas.py`](../tools/extrair-paletas.py) e gravada no script entre os marcadores `# >>> paletas` e `# <<< paletas <<<` (função `paleta_dados NOME escuro|claro`). O script não calcula cor nenhuma: só lê os valores prontos.
+Cada wallpaper de `wlppr/` tem uma paleta, calculada por [`tools/extrair-paletas.py`](../tools/extrair-paletas.py) e gravada no script entre os marcadores `# >>> paletas` e `# <<< paletas <<<` (função `paleta_dados NOME escuro|claro`). O script não calcula cor nenhuma: só lê os valores prontos. Um par `NOME_escuro` + `NOME_claro` dá uma paleta só, com um wallpaper para cada modo (`P_WALLPAPER_ESCURO` e `P_WALLPAPER_CLARO`; numa paleta de um wallpaper só, os dois são o mesmo arquivo).
 
 | Papel | Onde aparece |
 |---|---|
 | fundo | fundo do terminal, véu dos menus e véu de 10% do vidro fosco |
 | superfície | só na amostra do `--listar-paletas` (era a seleção no Ghostty; o Ptyxis não tem cor de seleção na paleta) |
-| primária | `$` do prompt e cursor. A primária da variante escura também dá, nos dois modos, o tom do vidro da barra de cima, da dock e das pastas (`GLASS_TINT`) e, pela matiz, a cor de destaque do GNOME |
+| primária | `$` do prompt e cursor. A primária da variante escura também dá, nos dois modos, o tom do vidro da barra de cima, da dock e das pastas (`GLASS_TINT`; na `neutro`, grafite no escuro e branco no claro) e, pela matiz, a cor de destaque do GNOME |
 | secundária | `usuário@máquina` |
 | acento | branch do git |
 | pasta e texto | derivadas: a primária mais clara (mais escura no modo claro) e a matiz do fundo quase branca (quase preta no modo claro) |
 
 As 16 cores ANSI também são derivadas: a primária, a secundária e o acento ocupam o lugar da cor ANSI de matiz parecida, e as outras ficam com o tom de referência. O vermelho e o verde só aceitam cores numa faixa estreita de matiz, para continuarem reconhecíveis como erro e sucesso. Cada variante (escura e clara) passa pelo contraste mínimo de 4,5:1 para texto e 3:1 para o prompt em negrito; o que não passa é clareado (ou escurecido) em OKLCH, mantendo a matiz. Para ver as paletas: `./setup-ubuntu.sh --listar-paletas` ou `tools/extrair-paletas.py --previa previa.html`.
+
+A `neutro` sai de wallpapers sem cor, e os papéis vêm da luminosidade, todos em cinza. No modo escuro, a primária é quase branca, a pasta e o texto são cinzas bem claros, e a secundária e o acento, cinzas médios. No claro, a mesma escala ao contrário, sobre o fundo do wallpaper branco. As cores ANSI 1–6 ficam com os tons de referência (erro em vermelho, diff em verde), e o destaque é `slate`, porque a primária não tem matiz.
 
 ## 1. Verificando o ambiente — `preflight`
 
@@ -68,7 +70,7 @@ Primeiro grava a paleta usada em `~/.config/setup-ubuntu/paleta` (`remember_pale
 | `accent-color` | `$ACCENT` (o da paleta, se a variável vier vazia) | com `--paleta` ou `ACCENT` (a paleta lembrada não muda o destaque) |
 | `gtk-theme` | `Yaru-<variante>`, com `-dark` no modo escuro (só se o tema existir) | com destaque; ou, sem destaque mas com `--escuro`/`--claro`, a variante do tema Yaru atual |
 | `icon-theme` | o mesmo, **só se** o tema de ícones atual for Yaru* (um tema próprio é mantido) | junto com o `gtk-theme` |
-| `org.gnome.desktop.background picture-uri` e `picture-uri-dark` | o wallpaper da paleta, copiado de `wlppr/` para `~/.local/share/backgrounds/` | só com `--paleta` (a paleta lembrada não muda o papel de parede) |
+| `org.gnome.desktop.background picture-uri` e `picture-uri-dark` | o wallpaper da paleta, copiado de `wlppr/` para `~/.local/share/backgrounds/`. Na `neutro`, o claro vai em `picture-uri` e o escuro em `picture-uri-dark`, e o GNOME mostra o do modo; nas outras, o mesmo arquivo nas duas | só com `--paleta` (a paleta lembrada não muda o papel de parede) |
 | `font-name`, `document-font-name` | `$UI_FONT` (só se o fontconfig achar a família) |
 | `org.gnome.desktop.wm.preferences titlebar-font` | `<família> Bold <tamanho>` |
 | `monospace-font-name` | `$MONO_FONT` (só se o fontconfig achar a família) |
