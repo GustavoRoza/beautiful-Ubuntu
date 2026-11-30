@@ -29,7 +29,7 @@
 | `TERM_CHOICE` | `install_packages` | terminal, blur, xdg-terminals |
 | `PALETA`, `SEM_PALETA`, `MODO_PEDIDO` | `main` (`--paleta`, `--sem-paleta`, `--escuro`/`--claro`); `recall_palette` preenche `PALETA` com a lembrada | quase todas as etapas: sem paleta, nada de cores |
 | `PALETA_ORIGEM` | `recall_palette`: `pedida`, `lembrada` ou vazia | o que é do sistema (destaque, papel de parede) só com `pedida` |
-| `P_*` (`P_WALLPAPER`, `P_ACCENT`, `P_VIDRO`, `P_ANSI[]`…) | `paleta_dados`, chamada por `resolve_colors` | `resolve_colors`, `apply_wallpaper`, `list_palettes` |
+| `P_*` (`P_WALLPAPER_ESCURO`, `P_WALLPAPER_CLARO`, `P_ACCENT`, `P_VIDRO`, `P_ANSI[]`…) | `paleta_dados`, chamada por `resolve_colors` | `resolve_colors`, `apply_wallpaper`, `list_palettes` |
 | `MODO` | `preflight` (o pedido ou o atual do sistema) | tema GTK, terminal, prompt, véu dos menus |
 | `PAL_BG`, `PAL_FG`, `PAL_CURSOR`, `PAL_SEL`, `PALETTE[]`, `GLASS_VEIL` | `resolve_colors` | temas do Ghostty e do Ptyxis, pipelines do vidro |
 | `BACKUP_DIR` | `make_backup` | `track_file` |
@@ -57,7 +57,7 @@
 | `resolve_colors` | preenche `GLASS_TINT` e `PROMPT_*` com a paleta (e `ACCENT`, só com `--paleta`), só onde vieram vazios do ambiente |
 | `list_palettes` | `--listar-paletas`, com amostras em cor 24 bits num terminal e a paleta lembrada |
 
-Três trechos em Python embutidos (heredoc `<<'PY'`, rodados com `"$SETUP_PYTHON" -I -`): `strv`, `ego_install` e `blur_pipeline`. O Python entra onde o `gsettings` da linha de comando é ruim: listas sem duplicar, variants aninhados (`a{sa{sv}}`) e download e extração seguros. Fora deles há só um `python3 -c` de uma linha, em `apply_wallpaper`, para montar a URI `file://` do papel de parede.
+Três trechos em Python embutidos (heredoc `<<'PY'`, rodados com `"$SETUP_PYTHON" -I -`): `strv`, `ego_install` e `blur_pipeline`. O Python entra onde o `gsettings` da linha de comando é ruim: listas sem duplicar, variants aninhados (`a{sa{sv}}`) e download e extração seguros. Fora deles há só um `python3 -c` de uma linha, em `apply_wallpaper`, para montar as URIs `file://` dos papéis de parede.
 
 ## Princípios
 
@@ -103,5 +103,5 @@ Três trechos em Python embutidos (heredoc `<<'PY'`, rodados com `"$SETUP_PYTHON
 - O ideal é rodar numa **VM com Ubuntu 26.04**: o script altera a sessão de verdade e usa `sudo` (pacotes e, para quem usou uma versão antiga, a volta do shell de login).
 - Rode **duas vezes**. Na segunda, os arquivos devem aparecer como "(sem mudanças)" e nenhum aviso novo deve surgir.
 - Teste `--restore` e confira se dconf, dotfiles, extensões e shell voltaram ao que eram.
-- Teste as variações que mudam o caminho do código: sem paleta nenhuma, `--paleta NOME` com `--escuro` e com `--claro`, sem `--paleta` depois de uma execução com paleta (terminal, prompt e vidro mantêm a cor; destaque e papel de parede não são regravados), `--sem-paleta`, `--escuro`/`--claro` sem paleta, `TERMINAL_APP=ptyxis`, `DOCK_PEEK_MS=0`, `TERMINAL_BLUR=0`, `USE_LOCATION=0`, `GLASS_TINT=#rrggbb`.
+- Teste as variações que mudam o caminho do código: sem paleta nenhuma, `--paleta NOME` com `--escuro` e com `--claro` (inclusive a `neutro`, que grava um wallpaper diferente em cada chave; troque o modo pelas Configurações rápidas e veja o papel de parede acompanhar), sem `--paleta` depois de uma execução com paleta (terminal, prompt e vidro mantêm a cor; destaque e papel de parede não são regravados), `--sem-paleta`, `--escuro`/`--claro` sem paleta, `TERMINAL_APP=ptyxis`, `DOCK_PEEK_MS=0`, `TERMINAL_BLUR=0`, `USE_LOCATION=0`, `GLASS_TINT=#rrggbb`.
 - Paletas: `tools/extrair-paletas.py` mostra a tabela de contraste de cada variante e `--previa ARQ.html` gera uma prévia com o prompt simulado.

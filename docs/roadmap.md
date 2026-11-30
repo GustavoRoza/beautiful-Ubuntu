@@ -7,8 +7,7 @@ Ao implementar um item, marque-o aqui, documente em [etapas.md](etapas.md) e sig
 ## Visual da área de trabalho
 
 - [ ] **Papel de parede na tela de bloqueio** separado do da área de trabalho (`org.gnome.desktop.screensaver`). Hoje o bloqueio usa o mesmo da paleta. Exige `/org/gnome/desktop/screensaver/` em `DCONF_PATHS`.
-- [ ] **Terminal que acompanha a troca de modo feita pelo GNOME** (Ghostty `theme = light:…,dark:…`, Ptyxis com `[Light]`/`[Dark]`). Hoje, com paleta, o terminal fica no modo do script porque o prompt do Starship tem cores fixas; seria preciso um prompt que passe no contraste nos dois fundos.
-- [ ] **Wallpapers com versão clara e escura** (`picture-uri` diferente de `picture-uri-dark`), se aparecerem pares em `wlppr/`.
+- [ ] **Terminal que acompanha a troca de modo feita pelo GNOME** (Ghostty `theme = light:…,dark:…`, Ptyxis com `[Light]`/`[Dark]`). Hoje, com paleta, o terminal fica no modo do script porque o prompt do Starship tem cores fixas; seria preciso um prompt que passe no contraste nos dois fundos. Com a `neutro` o descompasso fica mais visível: o papel de parede troca sozinho junto com o modo, e o terminal não.
 - [ ] **Barra de cima:** dia da semana no relógio e porcentagem da bateria (`clock-show-weekday`, `show-battery-percentage` em `org.gnome.desktop.interface`, caminho que já está no backup).
 - [ ] **Botões da barra de título** (`org.gnome.desktop.wm.preferences button-layout`).
 - [ ] **Dock mais limpa:** esconder lixeira e unidades montadas (`show-trash`, `show-mounts`) e escolher a posição do botão de apps (`show-apps-at-top`).
@@ -38,7 +37,7 @@ Ao implementar um item, marque-o aqui, documente em [etapas.md](etapas.md) e sig
 - [ ] **`--only` / `--skip ETAPA`**, para iterar numa etapa sem rodar todas.
 - [ ] **Limpeza de backups antigos**, sempre preservando o `original`.
 - [ ] **dock-peek que sobreviva a upgrades do GNOME** (hoje declara só o `SHELL_MAJOR` atual).
-- [ ] **Wallpapers mais leves:** os PNGs 8K de `wlppr/` têm uns 21 MB cada (cerca de 108 MB no histórico do git). Um formato com compressão (WebP ou JPEG de alta qualidade) ou o Git LFS deixariam o clone menor; as paletas precisariam ser conferidas de novo depois da conversão.
+- [ ] **Wallpapers mais leves:** os PNGs 8K de `wlppr/` têm uns 21 MB cada, e os dois da `neutro` uns 9 MB (cerca de 126 MB no total, todos no histórico do git). Um formato com compressão (WebP ou JPEG de alta qualidade) ou o Git LFS deixariam o clone menor; as paletas precisariam ser conferidas de novo depois da conversão.
 - [ ] **Capturas de tela** no README (`docs/img/`), com antes e depois.
 - [ ] Avaliar **dividir o script em módulos** (`lib/`). Hoje ser um arquivo único facilita copiar e rodar.
 
@@ -51,3 +50,4 @@ Ao implementar um item, marque-o aqui, documente em [etapas.md](etapas.md) e sig
 - [x] **2026-11-28:** modo claro: `--escuro` e `--claro`, com variante clara de cada paleta para terminal e Starship e o véu dos menus seguindo o modo.
 - [x] **2026-11-29:** a paleta fica lembrada (`~/.config/setup-ubuntu/paleta`): rodar sem `--paleta` mantém as cores no terminal, no prompt e no vidro, sem regravar destaque nem papel de parede, e `--sem-paleta` as tira. As cores do prompt passaram a se chamar `PROMPT_*` (os nomes `CYAN*` ainda valem).
 - [x] **2026-11-29:** rolar o mouse sobre a dock troca de área de trabalho (`scroll-action 'switch-workspace'`), também sobre os ícones na dock pequena (`icon-size-fixed false`).
+- [x] **2026-11-30:** wallpapers com versão clara e escura: a paleta `neutro` (preto e branco) grava um em `picture-uri` e o outro em `picture-uri-dark`, e o GNOME troca junto com o modo. O extrator junta pares `NOME_escuro`/`NOME_claro` e monta em cinza a paleta de uma imagem sem cor.

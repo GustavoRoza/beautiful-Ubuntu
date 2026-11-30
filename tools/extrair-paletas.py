@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Extrai de cada wallpaper de wlppr/ uma paleta de cinco cores para o setup-ubuntu.sh.
 
+Um par NOME_escuro.png + NOME_claro.png vira uma paleta só, com uma imagem para cada modo
+(o GNOME troca o papel de parede junto com o modo). Uma imagem sem cor vira a paleta neutro,
+em tons de cinza.
+
   tools/extrair-paletas.py                   mostra as paletas e o contraste de cada cor
   tools/extrair-paletas.py --previa p.html   gera também uma prévia em HTML
   tools/extrair-paletas.py --detalhes        mostra também os grupos do k-means de cada imagem
@@ -36,6 +40,14 @@ FIM = "# <<< paletas <<<"
 
 TEXTO, NEGRITO = 4.5, 3.0  # contraste mínimo sobre o fundo: texto normal e prompt em negrito
 K = 16                     # grupos do k-means; sobra espaço para as manchas pequenas e vivas
+
+# Imagem sem cor: menos de 1% dos pixels com croma de 0,03 ou mais (uma marca d'água não conta)
+CINZA, SEM_COR = 0.03, 0.01
+
+# Paleta neutra: os papéis saem da luminosidade, sem matiz. (L no modo escuro, L no modo claro)
+NEUTRA = {"primaria": (0.97, 0.20), "secundaria": (0.76, 0.48), "acento": (0.68, 0.52),
+          "pasta": (0.90, 0.32), "texto": (0.92, 0.27),
+          "vidro": (0.30, 1.0)}  # grafite no escuro, leitoso no claro
 
 # Matiz em OKLCH → nome da paleta (limite superior de cada faixa)
 NOMES = [(45, "vermelho"), (75, "laranja"), (125, "amarelo"), (175, "verde"), (225, "ciano"),
@@ -251,6 +263,7 @@ class Variante:
     ansi: list[str]
     isentas: tuple[int, ...]            # cores ANSI que fazem papel de fundo, fora da regra de contraste
     avisos: list[str] = field(default_factory=list)
+    vidro: Cor | None = None            # tom do vidro deste modo; None = a primária do modo escuro
 
     def hex(self, papel: str) -> str:
         return self.cores[papel].hex()
@@ -259,7 +272,7 @@ class Variante:
 @dataclass
 class Paleta:
     nome: str
-    arquivo: str
+    arquivo: str                        # o wallpaper do modo escuro (e do claro, se não houver par)
     miniatura: Image.Image
     grupos: list[Grupo]
     extraidas: dict[str, Cor]           # papel → cor como saiu da imagem
@@ -267,9 +280,21 @@ class Paleta:
     claro: Variante
     accent: str
     avisos: list[str] = field(default_factory=list)
+    arquivo_claro: str = ""             # o wallpaper do modo claro, num par NOME_escuro/NOME_claro
+    miniatura_claro: Image.Image | None = None
+    grupos_claro: list[Grupo] = field(default_factory=list)
+    neutra: bool = False                # imagem sem cor: papéis em cinza
 
     def variantes(self) -> tuple[Variante, Variante]:
         return self.escuro, self.claro
+
+    def wallpaper(self, modo: str) -> str:
+        return self.arquivo_claro if modo == "claro" and self.arquivo_claro else self.arquivo
+
+    def vidro(self, v: Variante) -> str:
+        """Nas paletas com cor, o vidro leva a primária escura nos dois modos: a do modo claro,
+        escurecida para o contraste, ficaria apagada nele."""
+        return (v.vidro or self.escuro.cores["primaria"]).hex()
 
 
 PAPEIS = ("fundo", "superficie", "primaria", "secundaria", "acento")
@@ -353,6 +378,8 @@ def _ocupantes(cores: dict[str, Cor]) -> dict[int, Cor]:
     ocupantes: dict[int, Cor] = {}
     for papel in ("primaria", "secundaria", "acento"):
         cor = cores[papel]
+        if cor.C < CINZA:
+            continue  # um cinza não toma o lugar de cor nenhuma
         for i, (_, _, _, _, _, (de, ate)) in ANSI.items():
             if de <= cor.h < ate and i not in ocupantes:
                 ocupantes[i] = cor
@@ -360,14 +387,15 @@ def _ocupantes(cores: dict[str, Cor]) -> dict[int, Cor]:
     return ocupantes
 
 
-def ansi_escuro(cores: dict[str, Cor], texto: Cor) -> list[str]:
+def ansi_escuro(cores: dict[str, Cor], texto: Cor, tingir: float = 1.0) -> list[str]:
+    # tingir: quanto os cinzas (0, 7, 8, 15) puxam para a matiz do fundo; 0 na paleta neutra
     fundo = cores["fundo"]
     bg = fundo.hex()
     ansi: list[str] = [""] * 16
     ansi[0] = fundo.com(L=fundo.L + 0.06).hex()
     ansi[8] = clarear(Cor(0.55, min(fundo.C, 0.04), fundo.h), bg, TEXTO).hex()
     ansi[7] = texto.com(L=0.86).hex()
-    ansi[15] = Cor(0.97, 0.011, fundo.h).hex()
+    ansi[15] = Cor(0.97, 0.011 * tingir, fundo.h).hex()
     ocupantes = _ocupantes(cores)  # as cores sem ocupante ficam com o tom da paleta ciano original
     for i, (_, h, C, Ln, Lb, _) in ANSI.items():
         if i in ocupantes:
@@ -381,16 +409,16 @@ def ansi_escuro(cores: dict[str, Cor], texto: Cor) -> list[str]:
     return ansi
 
 
-def ansi_claro(cores: dict[str, Cor], texto: Cor) -> list[str]:
+def ansi_claro(cores: dict[str, Cor], texto: Cor, tingir: float = 1.0) -> list[str]:
     # No fundo claro, "brilhante" é o tom mais escuro (mais contraste), e o branco
     # (7 e 15) faz papel de fundo, como o preto no modo escuro
     fundo = cores["fundo"]
     bg = fundo.hex()
     ansi: list[str] = [""] * 16
     ansi[0] = texto.com(L=0.32).hex()
-    ansi[8] = escurecer(Cor(0.58, 0.025, fundo.h), bg, TEXTO).hex()
-    ansi[7] = Cor(0.84, 0.015, fundo.h).hex()
-    ansi[15] = Cor(0.93, 0.01, fundo.h).hex()
+    ansi[8] = escurecer(Cor(0.58, 0.025 * tingir, fundo.h), bg, TEXTO).hex()
+    ansi[7] = Cor(0.84, 0.015 * tingir, fundo.h).hex()
+    ansi[15] = Cor(0.93, 0.01 * tingir, fundo.h).hex()
     ocupantes = _ocupantes(cores)
     for i, (_, h, C, _, _, _) in ANSI.items():
         if i in ocupantes:
@@ -442,10 +470,15 @@ def variante_escura(ext: dict[str, Cor]) -> Variante:
     return v
 
 
-def variante_clara(ext: dict[str, Cor]) -> Variante:
-    """Fundo quase branco com a matiz do fundo escuro; as cores vivas escurecem até o contraste."""
+def variante_clara(ext: dict[str, Cor], fundo: Cor | None = None) -> Variante:
+    """Fundo quase branco (o do wallpaper claro, num par; senão, um com a matiz do fundo escuro);
+    as cores vivas escurecem até o contraste."""
     f = ext["fundo"]
-    cores = {"fundo": Cor(0.975, min(f.C * 0.15, 0.012), f.h)}
+    if fundo is None:
+        fundo = Cor(0.975, min(f.C * 0.15, 0.012), f.h)
+    else:
+        fundo = fundo.com(L=max(fundo.L, 0.93), C=min(fundo.C, 0.02))
+    cores = {"fundo": fundo}
     bg = cores["fundo"].hex()
     texto = Cor(0.27, min(f.C * 0.35, 0.04), f.h)
     for papel, minimo in (("primaria", NEGRITO), ("secundaria", NEGRITO), ("acento", TEXTO)):
@@ -462,14 +495,79 @@ def variante_clara(ext: dict[str, Cor]) -> Variante:
     return v
 
 
-def extrair(caminho: Path) -> Paleta:
+def variante_neutra(modo: str, fundo: Cor) -> Variante:
+    """Imagem sem cor: cinzas pela luminosidade (NEUTRA), com o contraste conferido. As cores ANSI
+    ficam com os tons de referência, para erro e sucesso continuarem vermelho e verde."""
+    escuro = modo == "escuro"
+    i = 0 if escuro else 1
+    ajustar = clarear if escuro else escurecer
+
+    def cinza(papel: str) -> Cor:
+        return Cor(NEUTRA[papel][i], 0.0, 0.0)
+
+    f = Cor(min(fundo.L, 0.25) if escuro else max(fundo.L, 0.93), 0.0, 0.0)
+    bg = f.hex()
+    cores = {"fundo": f}
+    for papel, minimo in (("primaria", NEGRITO), ("secundaria", NEGRITO), ("acento", TEXTO)):
+        cores[papel] = ajustar(cinza(papel), bg, minimo)
+    texto = ajustar(cinza("texto"), bg, TEXTO)
+    pasta = ajustar(cinza("pasta"), bg, NEGRITO)
+    # Seleção: um degrau de cinza a partir do fundo, com o texto legível sobre ela
+    s, passo = (Cor(f.L + 0.18, 0.0, 0.0), -0.005) if escuro else (Cor(0.86, 0.0, 0.0), 0.005)
+    while 0 < s.L < 1 and contraste(texto.hex(), s.hex()) < TEXTO:
+        s = s.com(L=s.L + passo)
+    cores["superficie"] = s
+    ansi = (ansi_escuro if escuro else ansi_claro)(cores, texto, tingir=0.0)
+    return Variante(modo, cores, texto, pasta, ansi, isentas=(0,) if escuro else (7, 15), vidro=cinza("vidro"))
+
+
+def sem_cor(grupos: list[Grupo]) -> bool:
+    return sum(g.fatia for g in grupos if g.cor.C >= CINZA) < SEM_COR
+
+
+def fundo_do_claro(grupos: list[Grupo]) -> Cor:
+    """O fundo de um wallpaper claro: o tom mais claro entre os que ocupam boa parte da imagem."""
+    grandes = [g for g in grupos if g.fatia >= 0.05] or grupos
+    return max(grandes, key=lambda g: g.cor.L).cor
+
+
+def extrair(caminho: Path, caminho_claro: Path | None = None) -> Paleta:
+    """caminho é o wallpaper escuro (ou o único); caminho_claro, o do modo claro num par."""
     grupos, miniatura = agrupar(caminho)
-    extraidas, avisos = escolher_papeis(grupos)
-    escuro = variante_escura(extraidas)
-    return Paleta(nome=nome_da_matiz(escuro.cores["primaria"].h), arquivo=caminho.name,
-                  miniatura=miniatura, grupos=grupos, extraidas=extraidas, escuro=escuro,
-                  claro=variante_clara(extraidas), accent=destaque_gnome(escuro.cores["primaria"]),
-                  avisos=avisos)
+    grupos_claro, miniatura_claro, fundo_claro = [], None, None
+    if caminho_claro:
+        grupos_claro, miniatura_claro = agrupar(caminho_claro)
+        fundo_claro = fundo_do_claro(grupos_claro)
+    neutra = sem_cor(grupos)
+    if neutra:
+        grandes = [g for g in grupos if g.fatia >= 0.05] or grupos
+        fundo = min(grandes, key=lambda g: g.cor.L).cor
+        escuro = variante_neutra("escuro", fundo)
+        claro = variante_neutra("claro", fundo_claro or Cor(0.975, 0.0, 0.0))
+        extraidas = {"fundo": fundo, **{p: escuro.cores[p] for p in PAPEIS if p != "fundo"}}
+        nome, avisos = "neutro", ["imagem sem cor: paleta neutra, em cinzas pela luminosidade"]
+    else:
+        extraidas, avisos = escolher_papeis(grupos)
+        escuro = variante_escura(extraidas)
+        claro = variante_clara(extraidas, fundo_claro)
+        nome = nome_da_matiz(escuro.cores["primaria"].h)
+    return Paleta(nome=nome, arquivo=caminho.name, miniatura=miniatura, grupos=grupos, extraidas=extraidas,
+                  escuro=escuro, claro=claro, accent=destaque_gnome(escuro.cores["primaria"]), avisos=avisos,
+                  arquivo_claro=caminho_claro.name if caminho_claro else "",
+                  miniatura_claro=miniatura_claro, grupos_claro=grupos_claro, neutra=neutra)
+
+
+def juntar_pares(arquivos: list[Path]) -> list[tuple[Path, Path | None]]:
+    """NOME_escuro + NOME_claro viram uma entrada (escuro, claro); os outros ficam sozinhos."""
+    por_nome = {f.stem: f for f in arquivos}
+    entradas: list[tuple[Path, Path | None]] = []
+    for f in arquivos:
+        base, _, modo = f.stem.rpartition("_")
+        if modo == "claro" and f"{base}_escuro" in por_nome:
+            continue  # entra junto com o escuro
+        par = por_nome.get(f"{base}_claro") if modo == "escuro" else None
+        entradas.append((f, par))
+    return entradas
 
 
 def dar_nomes(paletas: list[Paleta]) -> None:
@@ -510,12 +608,12 @@ def bloco_bash(paletas: list[Paleta]) -> str:
               "paleta_dados() {  # paleta_dados NOME escuro|claro: define P_* com as cores já calculadas",
               "  case $1:$2 in"]
     for p in paletas:
-        vidro = p.escuro.hex("primaria")  # o vidro claro leva a cor viva nos dois modos
         for v in p.variantes():
             a = [f"'{x}'" for x in v.ansi]
             linhas += [
                 f"    {p.nome}:{v.modo})",
-                f"      P_WALLPAPER={q(p.arquivo)} P_ACCENT={p.accent} P_VIDRO='{vidro}'",
+                f"      P_WALLPAPER_ESCURO={q(p.wallpaper('escuro'))} P_WALLPAPER_CLARO={q(p.wallpaper('claro'))}",
+                f"      P_ACCENT={p.accent} P_VIDRO='{p.vidro(v)}'",
                 f"      P_FUNDO='{v.hex('fundo')}' P_SUPERFICIE='{v.hex('superficie')}' "
                 f"P_PRIMARIA='{v.hex('primaria')}' P_SECUNDARIA='{v.hex('secundaria')}'",
                 f"      P_ACENTO='{v.hex('acento')}' P_TEXTO='{v.texto.hex()}' P_PASTA='{v.pasta.hex()}'",
@@ -544,19 +642,33 @@ def amostra(x: str, largura: int = 2) -> str:
     return f"\033[48;2;{r};{g};{b}m{' ' * largura}\033[0m"
 
 
+def origem(p: Paleta, v: Variante, papel: str) -> tuple[str, bool]:
+    """De onde veio a cor de um papel, para o relatório e a prévia, e se ela foi ajustada para o
+    contraste. Texto vazio: a cor saiu da imagem como está."""
+    antes = p.extraidas[papel]
+    if v.modo == "claro" and papel == "fundo" and p.arquivo_claro:
+        return "do wallpaper claro", False
+    if p.neutra and papel != "fundo":
+        return "cinza, pela luminosidade", False
+    if v.modo == "claro" and papel in ("fundo", "superficie"):
+        return f"versão clara de {antes.hex()}", False
+    if antes.hex() != v.hex(papel):
+        verbo = "escurecida" if v.cores[papel].L < antes.L else "clareada"
+        return f"{verbo} de {antes.hex()}", True
+    return "", False
+
+
 def relatorio(paletas: list[Paleta], cor: bool) -> str:
     sw = amostra if cor else (lambda x, largura=2: "")
     saida = []
     for p in paletas:
-        saida.append(f"\n{p.nome}  ({p.arquivo})  destaque do GNOME: {p.accent}")
+        arquivos = f"{p.arquivo} e {p.arquivo_claro}" if p.arquivo_claro else p.arquivo
+        saida.append(f"\n{p.nome}  ({arquivos})  destaque do GNOME: {p.accent}")
         for v in p.variantes():
-            saida.append(f"  [{v.modo}]")
+            saida.append(f"  [{v.modo}]  vidro {p.vidro(v)}")
             for papel in PAPEIS:
-                antes, depois = p.extraidas[papel].hex(), v.hex(papel)
-                ajuste = f"  (extraída {antes})" if antes != depois else ""
-                if v.modo == "claro" and papel in ("fundo", "superficie"):
-                    ajuste = f"  (versão clara de {antes})"
-                saida.append(f"  {sw(depois)} {ROTULOS[papel]:<11} {depois}{ajuste}")
+                nota, _ = origem(p, v, papel)
+                saida.append(f"  {sw(v.hex(papel))} {ROTULOS[papel]:<11} {v.hex(papel)}{f'  ({nota})' if nota else ''}")
             saida.append(f"  {sw(v.pasta.hex())} {'pasta':<11} {v.pasta.hex()}")
             saida.append(f"  {sw(v.texto.hex())} {'texto':<11} {v.texto.hex()}")
             saida.append("  ANSI " + "".join(sw(x) for x in v.ansi[:8]) + "  " + " ".join(v.ansi[:8]))
@@ -573,10 +685,13 @@ def relatorio(paletas: list[Paleta], cor: bool) -> str:
 def detalhes(paletas: list[Paleta]) -> str:
     saida = []
     for p in paletas:
-        saida.append(f"\n{p.arquivo}: grupos do k-means em OKLab")
-        for g in sorted(p.grupos, key=lambda g: -g.fatia):
-            c = g.cor
-            saida.append(f"  {g.fatia * 100:5.1f}%  {c.hex()}  L={c.L:.3f} C={c.C:.3f} h={c.h:5.1f}")
+        for arquivo, grupos in ((p.arquivo, p.grupos), (p.arquivo_claro, p.grupos_claro)):
+            if not arquivo:
+                continue
+            saida.append(f"\n{arquivo}: grupos do k-means em OKLab")
+            for g in sorted(grupos, key=lambda g: -g.fatia):
+                c = g.cor
+                saida.append(f"  {g.fatia * 100:5.1f}%  {c.hex()}  L={c.L:.3f} C={c.C:.3f} h={c.h:5.1f}")
     return "\n".join(saida)
 
 
@@ -676,7 +791,8 @@ td.num { text-align: right; }
 """
 
 USOS = {"fundo": "fundo do terminal, véu dos menus e do vidro fosco", "superficie": "seleção no terminal",
-        "primaria": "$ e cursor; a do modo escuro tinge o vidro e escolhe o destaque", "secundaria": "usuário@máquina",
+        "primaria": "$ e cursor; a do modo escuro escolhe o destaque e, nas paletas com cor, tinge o vidro",
+        "secundaria": "usuário@máquina",
         "acento": "branch do git"}
 
 
@@ -721,13 +837,21 @@ def _terminal(p: Paleta, v: Variante) -> str:
             f'dev@ubuntu: ~/beautiful-Ubuntu</div><pre>{chr(10).join(linhas)}</pre></div>')
 
 
-def _tela(p: Paleta, imagem: str) -> str:
-    vidro = f"background:{_rgba(p.escuro.hex('primaria'), 0.25)}"
-    escuro = f"background:{_rgba(p.escuro.hex('fundo'), 0.62)}"
+def _jpeg(miniatura: Image.Image) -> str:
+    buf = io.BytesIO()
+    miniatura.save(buf, "JPEG", quality=80, optimize=True)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def _tela(p: Paleta, v: Variante, imagem: str) -> str:
+    """A área de trabalho no modo da variante: vidro da barra e da dock, menu com o véu do fundo."""
+    vidro = f"background:{_rgba(p.vidro(v), 0.25)}"
+    menu = f"background:{_rgba(v.hex('fundo'), 0.62)};color:{v.texto.hex()}"
     accent = DESTAQUES[p.accent]
-    return (f'<figure class="tela" style="--c:{accent}"><img src="{imagem}" alt="Wallpaper {html.escape(p.arquivo)}">'
+    return (f'<figure class="tela" style="--c:{accent}"><img src="{imagem}" '
+            f'alt="Wallpaper {html.escape(p.wallpaper(v.modo))}">'
             f'<div class="painel" style="{vidro}">sáb 28 de nov 16:40</div>'
-            f'<div class="menu" style="{escuro}"><span class="ligado">Wi-Fi</span><span>Bluetooth</span>'
+            f'<div class="menu" style="{menu}"><span class="ligado">Wi-Fi</span><span>Bluetooth</span>'
             f'<span class="ligado">Luz noturna</span></div>'
             f'<div class="dock" style="{vidro}"><i></i><i class="ativo"></i><i></i><i></i><i></i></div></figure>')
 
@@ -735,19 +859,17 @@ def _tela(p: Paleta, imagem: str) -> str:
 def _papeis(p: Paleta, v: Variante) -> str:
     itens = []
     for papel in PAPEIS:
-        antes, depois = p.extraidas[papel].hex(), v.hex(papel)
-        if v.modo == "claro" and papel in ("fundo", "superficie"):
-            nota = "<small>versão clara, mesma matiz</small>"
-        elif antes != depois:
-            verbo = "escurecida" if v.cores[papel].L < p.extraidas[papel].L else "clareada"
-            nota = f'<small class="aj">{verbo} de <code>{antes}</code></small>'
-        else:
-            nota = "<small>como saiu da imagem</small>"
-        itens.append(f'<li><span class="amostra" style="background:{depois}"></span><b>{ROTULOS[papel]}</b>'
-                     f'<code>{depois}</code><span class="uso">{USOS[papel]}</span>{nota}</li>')
-    derivada = "primária mais clara" if v.modo == "escuro" else "primária mais escura"
+        texto, ajustada = origem(p, v, papel)
+        nota = f'<small{" class=aj" if ajustada else ""}>{html.escape(texto or "como saiu da imagem")}</small>'
+        itens.append(f'<li><span class="amostra" style="background:{v.hex(papel)}"></span><b>{ROTULOS[papel]}</b>'
+                     f'<code>{v.hex(papel)}</code><span class="uso">{USOS[papel]}</span>{nota}</li>')
+    if p.neutra:
+        derivada = matiz = "cinza, pela luminosidade"
+    else:
+        derivada = "primária mais clara" if v.modo == "escuro" else "primária mais escura"
+        matiz = "matiz do fundo"
     for rotulo, cor, uso, nota in (("pasta", v.pasta, "pasta atual no prompt", derivada),
-                                   ("texto", v.texto, "texto do terminal", "matiz do fundo")):
+                                   ("texto", v.texto, "texto do terminal", matiz)):
         itens.append(f'<li><span class="amostra" style="background:{cor.hex()}"></span><b>{rotulo}</b>'
                      f'<code>{cor.hex()}</code><span class="uso">{uso}</span><small>{nota}</small></li>')
     return f'<ul class="papeis">{"".join(itens)}</ul>'
@@ -779,24 +901,26 @@ def _contraste(v: Variante) -> str:
 def gerar_previa(paletas: list[Paleta]) -> str:
     resumo, secoes = [], []
     for p in paletas:
-        buf = io.BytesIO()
-        p.miniatura.save(buf, "JPEG", quality=80, optimize=True)
-        imagem = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
         faixa = "".join(f'<span style="background:{p.escuro.hex(x)}"></span>' for x in PAPEIS)
         resumo.append(f'<li><a href="#{p.nome}"><b>{p.nome}</b><span class="faixa">{faixa}</span>'
                       f'<span class="info">destaque {p.accent}</span></a></li>')
         avisos = "".join(f"<li>{html.escape(a)}</li>" for a in p.avisos + p.escuro.avisos + p.claro.avisos)
         e, c = p.escuro, p.claro
+        arquivos = " e ".join(f"<code>{html.escape(a)}</code>" for a in (p.arquivo, p.arquivo_claro) if a)
+        contraste_claro = f'<div class="bloco-info"><h3>Contraste no modo claro</h3>{_contraste(c)}</div>'
+        if p.miniatura_claro:  # par: a tela clara com o wallpaper dela, e o contraste embaixo
+            claro = f'<div class="dupla">{_tela(p, c, _jpeg(p.miniatura_claro))}{_terminal(p, c)}</div>{contraste_claro}'
+        else:
+            claro = f'<div class="dupla">{_terminal(p, c)}{contraste_claro}</div>'
         secoes.append(
             f'<section class="paleta" id="{p.nome}">'
-            f'<div class="cabeca"><h2>{p.nome}</h2><p class="meta"><code>{html.escape(p.arquivo)}</code> · '
+            f'<div class="cabeca"><h2>{p.nome}</h2><p class="meta">{arquivos} · '
             f'destaque do GNOME <span class="chip" style="--c:{DESTAQUES[p.accent]}">{p.accent}</span></p></div>'
-            f'<div class="dupla">{_tela(p, imagem)}{_terminal(p, e)}</div>'
+            f'<div class="dupla">{_tela(p, e, _jpeg(p.miniatura))}{_terminal(p, e)}</div>'
             f'<div class="bloco-info"><h3>Papéis no modo escuro</h3>{_papeis(p, e)}</div>'
             f'<div class="bloco-info"><h3>Cores ANSI no modo escuro e contraste sobre o fundo</h3>{_ansi(e)}</div>'
             f'<div class="bloco-info"><h3>Contraste no modo escuro</h3>{_contraste(e)}</div>'
-            f'<div class="dupla">{_terminal(p, c)}<div class="bloco-info"><h3>Contraste no modo claro</h3>'
-            f'{_contraste(c)}</div></div>'
+            + claro +
             f'<div class="bloco-info"><h3>Papéis no modo claro</h3>{_papeis(p, c)}</div>'
             f'<div class="bloco-info"><h3>Cores ANSI no modo claro e contraste sobre o fundo</h3>{_ansi(c)}</div>'
             + (f'<ul class="avisos">{avisos}</ul>' if avisos else "") + "</section>")
@@ -809,7 +933,9 @@ def gerar_previa(paletas: list[Paleta]) -> str:
         '&family=JetBrains+Mono:wght@400;700&display=swap">\n'
         f"<style>{CSS}</style>\n"
         '<main class="pagina"><header class="topo"><h1>Paletas do setup-ubuntu</h1>'
-        '<p class="lead">Uma paleta por wallpaper de <code>wlppr/</code>, tirada por k-means em OKLab. '
+        '<p class="lead">Uma paleta por wallpaper de <code>wlppr/</code> (ou por par '
+        '<code>NOME_escuro</code>/<code>NOME_claro</code>, um para cada modo), tirada por k-means em OKLab; '
+        'uma imagem sem cor vira a paleta neutra, em cinzas. '
         'Com <code>./setup-ubuntu.sh --paleta NOME</code> ela vira o tema do terminal, o prompt do Starship, '
         'o tom do vidro, a cor de destaque do GNOME e o papel de parede; <code>--escuro</code> e '
         '<code>--claro</code> escolhem a variante. Contraste mínimo sobre o fundo: '
@@ -830,7 +956,7 @@ def main() -> None:
     arquivos = sorted(f for f in args.pasta.iterdir() if f.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"))
     if not arquivos:
         sys.exit(f"Nenhuma imagem em {args.pasta}")
-    paletas = [extrair(f) for f in arquivos]
+    paletas = [extrair(escuro, claro) for escuro, claro in juntar_pares(arquivos)]
     dar_nomes(paletas)
     bloco = bloco_bash(paletas)
 
