@@ -59,7 +59,7 @@ DOCK_PEEK_MS=0 ./setup-ubuntu.sh      # desliga e remove a extensão dock-peek
 | `PROMPT_BRANCH_COLOR` | *(da paleta)* | `#rrggbb` | branch do git no prompt (acento); só com paleta |
 | `TERMINAL_OPACITY` | `0.88` | `0`–`1` | opacidade do fundo do terminal |
 | `TERMINAL_BLUR` | `1` | `1` \| outro | `1` liga o blur atrás da janela do terminal (Blur my Shell › Aplicativos) |
-| `DOCK_ICON_SIZE` | `40` | pixels | tamanho dos ícones da dock |
+| `DOCK_ICON_SIZE` | `40` | pixels | tamanho dos ícones da dock (máximo: só diminuem se não couberem na tela) |
 | `GLASS_BLUR` | `10` | `0`–`48` | desfoque do vidro da barra de cima, da dock e das pastas de apps (`0` = transparente, `48` = fosco) |
 | `GLASS_TINT` | *(vazio)* | vazio \| `#rrggbb` | tom desse vidro; vazio = a primária da variante escura da paleta (a mesma nos dois modos) ou, sem paleta, só um véu branco leve |
 | `DOCK_PEEK_MS` | `1500` | ms | por quanto tempo a dock aparece ao trocar de área (`0` desliga) |

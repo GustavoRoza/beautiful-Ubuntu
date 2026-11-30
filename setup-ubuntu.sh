@@ -645,8 +645,7 @@ apply_dock() {
   fi
   gset $d dock-position "'BOTTOM'"
   gset $d extend-height false                # sem "modo painel": dock flutuante e centralizada
-  gset $d dash-max-icon-size "$DOCK_ICON_SIZE"
-  gset $d icon-size-fixed true
+  gset $d dash-max-icon-size "$DOCK_ICON_SIZE"   # máximo: só diminuem se não couberem na tela
   gset $d dock-fixed false                   # libera o auto-ocultar
   gset $d autohide true
   gset $d intellihide true
@@ -654,8 +653,11 @@ apply_dock() {
   gset $d transparency-mode "'DEFAULT'"      # o Blur my Shell cuida do fundo
   gset $d custom-background-color false
   gset $d isolate-workspaces true            # indicadores e apps abertos só da área atual
-  # Rolar o mouse em qualquer ponto da dock (ícones inclusive) troca de área. A chave booleana
-  # scroll-switch-workspace também existe no schema, mas a Ubuntu Dock não a lê
+  # Rolar o mouse em qualquer ponto da dock (ícones inclusive) troca de área. Com icon-size-fixed
+  # true, a lista de ícones usa a rolagem para deslizar e não a repassa à dock: a troca só
+  # funcionaria no espaço vazio ao lado dos ícones, que só existe no modo estendido. A chave
+  # booleana scroll-switch-workspace também existe no schema, mas a Ubuntu Dock não a lê
+  gset $d icon-size-fixed false
   gset $d scroll-action "'switch-workspace'"
   ok "Dock embaixo, ícones ${DOCK_ICON_SIZE}px, esconde quando uma janela a sobrepõe"
   ok "Dock mostra só os apps abertos na área de trabalho atual"
