@@ -7,7 +7,7 @@ Ao implementar um item, marque-o aqui, documente em [etapas.md](etapas.md) e sig
 ## Visual da área de trabalho
 
 - [ ] **Papel de parede na tela de bloqueio** separado do da área de trabalho (`org.gnome.desktop.screensaver`). Hoje o bloqueio usa o mesmo da paleta. Exige `/org/gnome/desktop/screensaver/` em `DCONF_PATHS`.
-- [ ] **Terminal que acompanha a troca de modo feita pelo GNOME** (Ghostty `theme = light:…,dark:…`, Ptyxis com `[Light]`/`[Dark]`). Hoje o terminal fica no modo do script porque o prompt do Starship tem cores fixas; seria preciso um prompt que passe no contraste nos dois fundos.
+- [ ] **Terminal que acompanha a troca de modo feita pelo GNOME** (Ghostty `theme = light:…,dark:…`, Ptyxis com `[Light]`/`[Dark]`). Hoje, com paleta, o terminal fica no modo do script porque o prompt do Starship tem cores fixas; seria preciso um prompt que passe no contraste nos dois fundos.
 - [ ] **Wallpapers com versão clara e escura** (`picture-uri` diferente de `picture-uri-dark`), se aparecerem pares em `wlppr/`.
 - [ ] **Barra de cima:** dia da semana no relógio e porcentagem da bateria (`clock-show-weekday`, `show-battery-percentage` em `org.gnome.desktop.interface`, caminho que já está no backup).
 - [ ] **Botões da barra de título** (`org.gnome.desktop.wm.preferences button-layout`).
@@ -33,11 +33,12 @@ Ao implementar um item, marque-o aqui, documente em [etapas.md](etapas.md) e sig
 
 - [ ] **ShellCheck** num GitHub Action rodando a cada push.
 - [ ] **`TOTAL_STEPS` calculado automaticamente**, em vez de fixo em 12.
-- [ ] **Validar as opções que ainda passam sem checagem:** `UI_FONT`/`MONO_FONT` (formato "Família Tamanho"), `TERMINAL_OPACITY` (0–1), `DOCK_ICON_SIZE`, `NIGHT_LIGHT_TEMP`, `TERMINAL_BLUR`, `USE_LOCATION`.
+- [ ] **Validar as opções que ainda passam sem checagem:** `UI_FONT`/`MONO_FONT` (formato "Família Tamanho"), `TERMINAL_OPACITY` (0–1), `DOCK_ICON_SIZE`, `NIGHT_LIGHT_TEMP`, `TERMINAL_BLUR`, `USE_LOCATION`, `CLIPBOARD_KEY`.
 - [ ] **`--dry-run`**, para ver o que mudaria sem aplicar.
 - [ ] **`--only` / `--skip ETAPA`**, para iterar numa etapa sem rodar todas.
 - [ ] **Limpeza de backups antigos**, sempre preservando o `original`.
 - [ ] **dock-peek que sobreviva a upgrades do GNOME** (hoje declara só o `SHELL_MAJOR` atual).
+- [ ] **Wallpapers mais leves:** os PNGs 8K de `wlppr/` têm uns 21 MB cada (cerca de 108 MB no histórico do git). Um formato com compressão (WebP ou JPEG de alta qualidade) ou o Git LFS deixariam o clone menor; as paletas precisariam ser conferidas de novo depois da conversão.
 - [ ] **Capturas de tela** no README (`docs/img/`), com antes e depois.
 - [ ] Avaliar **dividir o script em módulos** (`lib/`). Hoje ser um arquivo único facilita copiar e rodar.
 
@@ -45,6 +46,7 @@ Ao implementar um item, marque-o aqui, documente em [etapas.md](etapas.md) e sig
 
 *(mova para cá os itens concluídos, com a data)*
 
-- [x] **2026-11-28:** o script não troca mais o shell de login para o zsh. O Bash continua padrão, com o mesmo prompt Starship em ciano.
+- [x] **2026-11-28:** o script não troca mais o shell de login para o zsh. O Bash continua padrão, com o mesmo prompt Starship (na época, sempre ciano).
 - [x] **2026-11-28:** paletas tiradas dos wallpapers de `wlppr/` (`--paleta`, `--listar-paletas`, `tools/extrair-paletas.py`), com o papel de parede aplicado em `picture-uri` e `picture-uri-dark`. Sem `--paleta` o script não mexe mais em cores.
 - [x] **2026-11-28:** modo claro: `--escuro` e `--claro`, com variante clara de cada paleta para terminal e Starship e o véu dos menus seguindo o modo.
+- [x] **2026-11-29:** a paleta fica lembrada (`~/.config/setup-ubuntu/paleta`): rodar sem `--paleta` mantém as cores no terminal, no prompt e no vidro, sem regravar destaque nem papel de parede, e `--sem-paleta` as tira. As cores do prompt passaram a se chamar `PROMPT_*` (os nomes `CYAN*` ainda valem).
