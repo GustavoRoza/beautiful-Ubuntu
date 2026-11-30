@@ -30,7 +30,7 @@ Comentários, mensagens do script, documentação e commits em **português do B
 
 ## Ao mudar o script, atualize a documentação junto
 
-`docs/etapas.md` e `docs/configuracao.md` (se mudou comportamento ou opção), `docs/roadmap.md` (marcar item feito) e `docs/decisoes.md` (escolha não óbvia). O README deve continuar curto.
+`docs/etapas.md` e `docs/configuracao.md` (se mudou comportamento ou opção), `docs/roadmap.md` (marcar item feito) e `docs/decisoes.md` (escolha não óbvia). O README é o guia de uso: o bloco "Todas as formas de usar", a tabela de paletas e a tabela "O que cada comando muda" precisam acompanhar qualquer mudança de parâmetro, de paleta ou de comportamento. A referência completa (todas as variáveis, etapas, backup) fica em `docs/`, não no README.
 
 ## Testes
 
