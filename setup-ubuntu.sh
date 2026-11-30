@@ -654,10 +654,14 @@ apply_dock() {
   gset $d transparency-mode "'DEFAULT'"      # o Blur my Shell cuida do fundo
   gset $d custom-background-color false
   gset $d isolate-workspaces true            # indicadores e apps abertos só da área atual
+  # Rolar o mouse em qualquer ponto da dock (ícones inclusive) troca de área. A chave booleana
+  # scroll-switch-workspace também existe no schema, mas a Ubuntu Dock não a lê
+  gset $d scroll-action "'switch-workspace'"
   ok "Dock embaixo, ícones ${DOCK_ICON_SIZE}px, esconde quando uma janela a sobrepõe"
   ok "Dock mostra só os apps abertos na área de trabalho atual"
+  ok "Rolar o mouse sobre a dock troca de área de trabalho"
   APPLIED+=("Dock embaixo, centralizada, ícones ${DOCK_ICON_SIZE}px, auto-ocultar inteligente")
-  APPLIED+=("Dock mostra só os apps abertos na área de trabalho atual")
+  APPLIED+=("Dock mostra só os apps abertos na área de trabalho atual; rolar o mouse sobre ela troca de área")
 }
 
 # --- 8. Extensões ---
