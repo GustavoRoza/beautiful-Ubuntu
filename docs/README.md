@@ -12,6 +12,7 @@ O repositório tem um script, [`setup-ubuntu.sh`](../setup-ubuntu.sh), que perso
 | [backup-e-restauracao.md](backup-e-restauracao.md) | Formato do backup e como o `--restore` funciona |
 | [arquitetura.md](arquitetura.md) | Estrutura interna, funções utilitárias, armadilhas e como adicionar uma etapa |
 | [seguranca.md](seguranca.md) | Análise das dependências: o que saiu, o Blur my Shell em versão fixa, como atualizá-lo e o `remover-dependencias.sh` |
+| [testes.md](testes.md) | Os testes automáticos: o que cada grupo confere, como rodar, o workflow do GitHub e como escrever um teste |
 | [decisoes.md](decisoes.md) | Por que as coisas são como são (para não desfazer sem querer) |
 | [roadmap.md](roadmap.md) | Ideias para deixar o Ubuntu mais bonito e dívidas técnicas conhecidas |
 

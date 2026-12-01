@@ -77,5 +77,5 @@ Todas as opções são validadas no `preflight`, e o script para, antes de mudar
 ## Adicionando uma opção
 
 1. Declare a opção no bloco `# --- Opções ---` com `: "${NOME:=padrão}"` e um comentário curto.
-2. Valide o valor no `preflight` se um valor errado puder quebrar alguma coisa.
+2. Valide o valor em `validate_options` (chamada pelo `preflight`) e acrescente casos bons e ruins em `teste_validacao_das_opcoes` (`tests/unidade.sh`).
 3. Documente aqui na tabela.

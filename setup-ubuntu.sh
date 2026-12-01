@@ -450,29 +450,9 @@ resolve_colors() {  # a paleta preenche só o que não veio do ambiente
 }
 
 # --- 1. Verificações ---
-preflight() {
-  step "Verificando o ambiente"
-  (( EUID != 0 )) || die "Não rode como root/sudo: o script pede sudo só quando precisa."
-  [[ -n ${DBUS_SESSION_BUS_ADDRESS:-} ]] || die "Sem sessão D-Bus: rode num terminal dentro da sessão gráfica."
-  [[ ${XDG_CURRENT_DESKTOP:-} == *GNOME* ]] || die "Sessão não é GNOME (XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-vazio})."
+validate_options() {  # as opções que não dependem da paleta; um valor inválido para tudo antes de qualquer mudança
   local c
-  for c in gnome-shell gsettings apt-get apt-cache dpkg-query getent fc-list; do
-    command -v "$c" >/dev/null || die "Comando necessário não encontrado: $c"
-  done
   [[ $SETUP_PYTHON == /* && -x $SETUP_PYTHON ]] || die "SETUP_PYTHON deve ser o caminho absoluto de um python3 (recebi '$SETUP_PYTHON')"
-  if [[ -n ${TERMINAL_APP:-} ]]; then
-    warn "TERMINAL_APP não existe mais: o Ghostty saiu do script por segurança e o terminal é o Ptyxis (ignorada)"
-  fi
-  if [[ -n ${CLIPBOARD_KEY:-} ]]; then
-    warn "CLIPBOARD_KEY não existe mais: o Clipboard Indicator saiu do script por segurança (ignorada)"
-  fi
-  if [[ -n ${CYAN:-}${CYAN_USER:-}${CYAN_LIGHT:-}${CYAN_BRANCH:-} ]]; then
-    warn "CYAN, CYAN_USER, CYAN_LIGHT e CYAN_BRANCH agora se chamam PROMPT_COLOR, PROMPT_USER_COLOR, PROMPT_DIR_COLOR e PROMPT_BRANCH_COLOR (os nomes antigos ainda valem)"
-  fi
-  recall_palette
-  MODO=${MODO_PEDIDO:-$(current_mode)}
-  resolve_colors
-  [[ -z $ACCENT ]] || yaru_variant "$ACCENT" >/dev/null || die "ACCENT inválido: $ACCENT"
   [[ $DOCK_PEEK_MS =~ ^[0-9]+$ ]] || die "DOCK_PEEK_MS deve ser um número de milissegundos"
   if [[ ! $GLASS_BLUR =~ ^[0-9]+$ ]] || (( GLASS_BLUR > 48 )); then die "GLASS_BLUR deve ser um número de 0 a 48"; fi
   [[ -z $GLASS_TINT || $GLASS_TINT =~ ^#[0-9A-Fa-f]{6}$ ]] || die "GLASS_TINT deve ser vazio ou uma cor #rrggbb (recebi '$GLASS_TINT')"
@@ -489,6 +469,30 @@ preflight() {
   fi
   [[ $TERMINAL_BLUR =~ ^[01]$ ]] || die "TERMINAL_BLUR deve ser 0 ou 1 (recebi '$TERMINAL_BLUR')"
   [[ $USE_LOCATION =~ ^[01]$ ]] || die "USE_LOCATION deve ser 0 ou 1 (recebi '$USE_LOCATION')"
+}
+preflight() {
+  step "Verificando o ambiente"
+  (( EUID != 0 )) || die "Não rode como root/sudo: o script pede sudo só quando precisa."
+  [[ -n ${DBUS_SESSION_BUS_ADDRESS:-} ]] || die "Sem sessão D-Bus: rode num terminal dentro da sessão gráfica."
+  [[ ${XDG_CURRENT_DESKTOP:-} == *GNOME* ]] || die "Sessão não é GNOME (XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-vazio})."
+  local c
+  for c in gnome-shell gsettings apt-get apt-cache dpkg-query getent fc-list; do
+    command -v "$c" >/dev/null || die "Comando necessário não encontrado: $c"
+  done
+  if [[ -n ${TERMINAL_APP:-} ]]; then
+    warn "TERMINAL_APP não existe mais: o Ghostty saiu do script por segurança e o terminal é o Ptyxis (ignorada)"
+  fi
+  if [[ -n ${CLIPBOARD_KEY:-} ]]; then
+    warn "CLIPBOARD_KEY não existe mais: o Clipboard Indicator saiu do script por segurança (ignorada)"
+  fi
+  if [[ -n ${CYAN:-}${CYAN_USER:-}${CYAN_LIGHT:-}${CYAN_BRANCH:-} ]]; then
+    warn "CYAN, CYAN_USER, CYAN_LIGHT e CYAN_BRANCH agora se chamam PROMPT_COLOR, PROMPT_USER_COLOR, PROMPT_DIR_COLOR e PROMPT_BRANCH_COLOR (os nomes antigos ainda valem)"
+  fi
+  recall_palette
+  MODO=${MODO_PEDIDO:-$(current_mode)}
+  resolve_colors
+  [[ -z $ACCENT ]] || yaru_variant "$ACCENT" >/dev/null || die "ACCENT inválido: $ACCENT"
+  validate_options
   if [[ -n $PALETA ]]; then
     for c in PROMPT_COLOR PROMPT_USER_COLOR PROMPT_DIR_COLOR PROMPT_BRANCH_COLOR; do
       [[ ${!c} =~ ^#[0-9A-Fa-f]{6}$ ]] || die "$c deve ser uma cor no formato #rrggbb (recebi '${!c}')"
@@ -1293,17 +1297,19 @@ bashrc_prompt() {  # prompt usuário@máquina:pasta (branch)$ nas cores da palet
   local reset='\[\e[0m\]' ps1
   printf '  # Prompt usuário@máquina:pasta (branch)$ da paleta %s (modo %s), sem programa externo.\n' "$PALETA" "$MODO"
   cat <<'EOF'
-  # O branch sai do .git/HEAD lido pelo próprio Bash: nenhum comando roda dentro do repositório
-  # (nem o git), e o que vem do arquivo é limpo antes de ir para a tela, porque um repositório
-  # de terceiros pode gravar ali qualquer coisa. O PS1 só referencia a variável: o conteúdo dela
-  # não passa de novo pela expansão do prompt
+  # O branch sai do .git/HEAD: nenhum comando roda dentro do repositório (nem o git), e o que
+  # vem do arquivo é limpo antes de ir para a tela, porque um repositório de terceiros pode gravar
+  # ali qualquer coisa. O PS1 só referencia a variável: o conteúdo dela não passa de novo pela
+  # expansão do prompt. A leitura é por head -c: o read -n do Bash não conta bytes nulos, e um
+  # HEAD esparso de gigabytes travaria o prompt
   __setup_ubuntu_branch() {
     local d=$PWD head="" ref=""
     __setup_ubuntu_git=""
     while [[ -n $d ]]; do
       if [[ -f $d/.git/HEAD ]]; then head=$d/.git/HEAD; break; fi
       if [[ -f $d/.git ]]; then  # worktree ou submódulo: o .git é um arquivo "gitdir: CAMINHO"
-        IFS= read -r -n 4096 ref 2>/dev/null <"$d/.git" || :
+        { ref=$(command head -c 4096 -- "$d/.git"); } 2>/dev/null
+        ref=${ref%%$'\n'*}
         ref=${ref#gitdir: }
         [[ $ref == /* ]] || ref=$d/$ref
         head=$ref/HEAD
@@ -1312,8 +1318,8 @@ bashrc_prompt() {  # prompt usuário@máquina:pasta (branch)$ nas cores da palet
       d=${d%/*}
     done
     [[ -n $head && -f $head ]] || return 0
-    ref=""
-    IFS= read -r -n 256 ref 2>/dev/null <"$head" || :
+    { ref=$(command head -c 256 -- "$head"); } 2>/dev/null
+    ref=${ref%%$'\n'*}
     case $ref in
       'ref: refs/heads/'*) ref=${ref#ref: refs/heads/} ;;
       'ref: '*) ref=${ref#ref: } ;;

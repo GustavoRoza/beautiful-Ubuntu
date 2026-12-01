@@ -29,7 +29,7 @@ Ao implementar um item, marque-o aqui, documente em [etapas.md](etapas.md) e sig
 
 ## Dívidas técnicas
 
-- [ ] **ShellCheck** num GitHub Action rodando a cada push (nos dois scripts).
+- [ ] **Teste visual automatizado:** um GNOME sem tela (`mutter --headless`) com captura de tela, para conferir o vidro e a dock sem uma VM.
 - [ ] **Ferramenta para atualizar o pin do Blur my Shell** (`tools/`): baixar a versão nova e a fixada, mostrar o diff, os padrões de risco e o SHA-256, e trocar as três constantes juntas. Hoje é o procedimento manual de [seguranca.md](seguranca.md#como-atualizar-a-versão-fixada).
 - [ ] **Revisão linha a linha do Blur my Shell v78.** A verificação de 2026-11-30 foi uma varredura dirigida (subprocessos, rede, injeção de entrada, tela de bloqueio).
 - [ ] **`TOTAL_STEPS` calculado automaticamente**, em vez de fixo em 12.
@@ -54,3 +54,4 @@ Ao implementar um item, marque-o aqui, documente em [etapas.md](etapas.md) e sig
 - [x] **2026-11-30:** análise de segurança das dependências ([seguranca.md](seguranca.md)). Saíram o Clipboard Indicator, o app Extensões (que fazia o Shell atualizar extensões sozinho), o Starship (o prompt agora é só do Bash, sem rodar nada dentro de repositórios) e o Ghostty (o terminal é o Ptyxis). O Blur my Shell ficou numa versão fixa, conferida por SHA-256 e fora da tela de bloqueio. O `remover-dependencias.sh` tira o que sobrou em computadores que rodaram uma versão antiga.
 - [x] **2026-11-30:** endurecimento do script: `PATH` fixo, `chsh` só com shell de `/etc/shells`, backup criado com `umask 077`, permissão dos dotfiles preservada, `--no-install-recommends`, `universe` só quando falta uma fonte. A prévia das paletas não carrega mais fontes do Google.
 - [x] **2026-11-30:** todas as opções são validadas no `preflight` (`UI_FONT`/`MONO_FONT`, `TERMINAL_OPACITY`, `DOCK_ICON_SIZE`, `NIGHT_LIGHT_TEMP`, `TERMINAL_BLUR`, `USE_LOCATION` e `SETUP_PYTHON` passaram a ser conferidas).
+- [x] **2026-11-30:** testes automáticos em `tests/` (estáticos com ShellCheck e as regras de segurança, paletas, unidade e integração com o script inteiro e o `--restore`), rodando no GitHub a cada merge na `deploy` e em todo PR para a `deploy` ou a `main`, num container do Ubuntu 26.04 ([testes.md](testes.md)). Fluxo de contribuição: PR para a `deploy`, depois `deploy` → `main`, com as duas branches protegidas (PR e testes obrigatórios; a `main` só aceita a `deploy`).

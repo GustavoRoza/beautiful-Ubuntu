@@ -15,7 +15,9 @@ Comentários, mensagens do script, documentação e commits em **português do B
 - `remover-dependencias.sh`: tira de um computador que rodou uma versão antiga o que saiu por segurança (Clipboard Indicator, app Extensões, Starship, Ghostty), só o que o setup instalou, segundo os backups. Mostra o plano e pede confirmação (`--simular`, `--sem-perguntar`, `--apagar-historico`).
 - `tools/extrair-paletas.py`: tira as paletas (variantes escura e clara) dos wallpapers de `wlppr/` (um par `NOME_escuro`/`NOME_claro` vira uma paleta só; imagem sem cor vira a `neutro`, em cinzas) e grava o bloco entre `# >>> paletas` e `# <<< paletas <<<` do script (`--atualizar`). Precisa do Pillow; o script não. Esse bloco não se edita à mão.
 - `wlppr/`: os wallpapers, um por paleta (ou um par `_escuro`/`_claro`, como na `neutro`).
-- `docs/`: `etapas.md` (o que cada etapa faz), `configuracao.md` (parâmetros, paleta lembrada e variáveis de ambiente), `extensoes.md`, `backup-e-restauracao.md`, `arquitetura.md` (funções utilitárias, armadilhas, checklist de etapa nova), `seguranca.md` (análise das dependências, a versão fixa do Blur my Shell e como atualizá-la), `decisoes.md` (o porquê das escolhas), `roadmap.md`.
+- `tests/`: os testes em Bash puro (`tests/executar.sh [estatico paletas unidade integracao]`, utilitários em `tests/lib.sh`). Ver `docs/testes.md`.
+- `.github/workflows/testes.yml`: roda os testes num container do Ubuntu 26.04 a cada push na `deploy` e em todo PR para a `deploy` ou a `main`.
+- `docs/`: `etapas.md` (o que cada etapa faz), `configuracao.md` (parâmetros, paleta lembrada e variáveis de ambiente), `extensoes.md`, `backup-e-restauracao.md`, `arquitetura.md` (funções utilitárias, armadilhas, checklist de etapa nova), `seguranca.md` (análise das dependências, a versão fixa do Blur my Shell e como atualizá-la), `testes.md` (o que cada grupo confere e como escrever um teste), `decisoes.md` (o porquê das escolhas), `roadmap.md`.
 
 ## Regras ao mexer no script
 
@@ -30,17 +32,28 @@ Comentários, mensagens do script, documentação e commits em **português do B
 - Atualizar o Blur my Shell é trocar `EXT_BLUR_VERSION`, `EXT_BLUR_TAG` e `EXT_BLUR_SHA256` juntos, depois de ler o diff (procedimento em `docs/seguranca.md`).
 - O `PATH` dos dois scripts é fixo (`/usr/sbin:/usr/bin:/sbin:/bin`): comando novo precisa existir ali. Todo `sudo chsh` passa por `valid_shell`.
 - No prompt, o PS1 só **referencia** `${__setup_ubuntu_git}`; nunca interpole o nome do branch no PS1 (ele rodaria `$(…)` de um repositório hostil). O branch é lido do `.git/HEAD` pelo Bash, sem rodar o `git`.
-- Opção nova é validada no `preflight` (os valores vão dentro de literais do gsettings).
+- Opção nova é validada em `validate_options` (os valores vão dentro de literais do gsettings), com casos bons e ruins em `teste_validacao_das_opcoes` (`tests/unidade.sh`).
 - Antes de reverter uma escolha existente, leia `docs/decisoes.md`.
 - **O shell de login não é alterado:** o usuário quer o Bash de sempre. Mudanças de visual do shell vão no bloco do `~/.bashrc`, nunca num `chsh` para outro shell.
 
+## Branches e contribuição
+
+O repositório é público e recebe contribuições. O fluxo, descrito para pessoas no README (seção "Como contribuir"):
+
+- **`deploy`** é a branch de integração: todo trabalho parte dela (`git switch -c NOME origin/deploy`) e volta por pull request **para a `deploy`**. Os testes do GitHub rodam no PR e de novo depois do merge (push na `deploy`).
+- **`main`** é a versão estável, a que o `git clone` traz. Ela só recebe a `deploy`, por um PR da `deploy` para a `main`, aberto por quem mantém o projeto com a `deploy` verde. O merge é um *merge commit* (sem squash nem rebase). Depois, a `deploy` avança até a `main` com `git merge --ff-only origin/main`.
+- Nunca faça commit nem push direto na `main` ou na `deploy`, nem abra PR de uma branch de trabalho para a `main`. As duas são protegidas no GitHub (PR obrigatório, testes obrigatórios; na `main`, também o job "PR para a main vem da deploy"). Os nomes dos jobs em `.github/workflows/testes.yml` são os das verificações exigidas: renomear um job exige atualizar a proteção.
+- Commit, push, PR e merge só quando o usuário pedir.
+
 ## Ao mudar o script, atualize a documentação junto
 
-`docs/etapas.md` e `docs/configuracao.md` (se mudou comportamento ou opção), `docs/roadmap.md` (marcar item feito) e `docs/decisoes.md` (escolha não óbvia). O README é o guia de uso: o bloco "Todas as formas de usar", a tabela de paletas e a tabela "O que cada comando muda" precisam acompanhar qualquer mudança de parâmetro, de paleta ou de comportamento. A referência completa (todas as variáveis, etapas, backup) fica em `docs/`, não no README.
+`docs/etapas.md` e `docs/configuracao.md` (se mudou comportamento ou opção), `docs/roadmap.md` (marcar item feito), `docs/decisoes.md` (escolha não óbvia), um teste em `tests/` e `docs/testes.md` (se um grupo passou a conferir algo novo). O README é o guia de uso: o bloco "Todas as formas de usar", a tabela de paletas e a tabela "O que cada comando muda" precisam acompanhar qualquer mudança de parâmetro, de paleta ou de comportamento. A referência completa (todas as variáveis, etapas, backup) fica em `docs/`, não no README.
 
 ## Testes
 
-- `bash -n` e `shellcheck -s bash -S style` no `setup-ubuntu.sh` e no `remover-dependencias.sh` (shellcheck 0.9.0 instalado em 2026-11-28).
+- **`tests/executar.sh`** roda tudo (36 testes, ~30 s nesta máquina); antes de um PR, rode pelo menos `estatico paletas unidade`. Os testes nunca tocam a sessão do usuário: HOME falso, D-Bus privado (`com_dbus`), D-Bus da sessão desligado pelo executor, e a integração só roda o `setup-ubuntu.sh` com todos os `PACKAGES` já instalados (senão ele pediria `sudo`). Por isso podem rodar aqui, ao contrário do script.
+- Comportamento novo ou corrigido vem com um teste. **Confira que o teste falha sem a mudança**: numa cópia do repositório, introduza o defeito e rode o grupo (os testes atuais pegaram 32 de 32 defeitos assim). Para um Bash interativo, use `timeout -s KILL` (ele ignora o SIGTERM).
+- `bash -n` e `shellcheck -s bash -S style` nos dois scripts e em `tests/*.sh` (shellcheck 0.9.0 instalado em 2026-11-28; o CI usa o do Ubuntu 26.04, que é mais novo).
 - A máquina de desenvolvimento é Zorin OS 18.1 com GNOME 46, não Ubuntu 26.04: chaves como `accent-color` não existem nela. Ela tem o app Extensões instalado (o aviso de atualização automática aparece nela) e não tem o Ptyxis.
-- Para testar funções sem tocar na sessão: `head -n -1 setup-ubuntu.sh > lib.sh` e `source` com `HOME` falso; para o que grava no dconf, `env -i HOME=… XDG_RUNTIME_DIR=… dbus-run-session -- bash …` (D-Bus privado, dconf no HOME falso).
-- **Não rode o script na sessão do usuário sem pedir.** Ele muda o desktop de verdade e usa `sudo` (pacotes e, para quem rodou uma versão antiga que usava o zsh, `chsh` de volta ao Bash). O ideal é testar numa VM.
+- Os utilitários de `tests/lib.sh` (`novo_home`, `carregar`, `com_dbus`, `dconf_le`) servem também para investigar algo à mão sem tocar a sessão.
+- **Não rode o script na sessão do usuário sem pedir.** Ele muda o desktop de verdade e usa `sudo` (pacotes e, para quem rodou uma versão antiga que usava o zsh, `chsh` de volta ao Bash). Os testes automáticos não substituem uma VM com Ubuntu 26.04 para o visual, a tela de bloqueio e o `sudo` (lista em `docs/testes.md`).
