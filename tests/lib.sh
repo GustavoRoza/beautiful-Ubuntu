@@ -65,6 +65,6 @@ carregar() {  # carregar [SCRIPT]: carrega o script sem rodar o main; chame depo
   source "$lib"
   rm -f -- "$lib"
   trap - ERR   # o trap do script imprimiria "Erro na linha" a cada asserção que testa uma falha
-  # shellcheck disable=SC2317  # substitui o die do script (sem cores), chamado por ele
+  # shellcheck disable=SC2317,SC2329  # substitui o die do script (sem cores), chamado por ele
   die() { printf '%s\n' "$*" >&2; exit 1; }
 }

@@ -14,10 +14,11 @@ teste_sintaxe_bash() {
 
 teste_shellcheck() {
   requer "shellcheck" command -v shellcheck
-  local s
-  for s in "${SCRIPTS[@]}" tests/*.sh; do
-    shellcheck -s bash -S style "$RAIZ/$s" || falha "shellcheck encontrou problemas em $s"
+  local s ruins=()
+  for s in "${SCRIPTS[@]}" tests/*.sh; do   # todos, antes de falhar: uma rodada mostra tudo
+    shellcheck -s bash -S style "$RAIZ/$s" || ruins+=("$s")
   done
+  (( ${#ruins[@]} == 0 )) || falha "shellcheck encontrou problemas em: ${ruins[*]}"
 }
 
 teste_sintaxe_python_da_ferramenta() {

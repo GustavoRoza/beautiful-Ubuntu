@@ -2,9 +2,9 @@
 # grava no dconf; os que rodam o script de verdade param antes do preflight (erro de linha de comando).
 # shellcheck shell=bash
 # Desligados de propósito: SC2016 (código entre aspas simples vai literal para outro bash),
-# SC2034 (PALETA, MODO… são lidas pelas funções do script carregado) e SC2317 (funções que
-# substituem as do script são chamadas por ele)
-# shellcheck disable=SC2016,SC2034,SC2317
+# SC2034 (PALETA, MODO… são lidas pelas funções do script carregado) e SC2317/SC2329 (funções
+# que substituem as do script são chamadas por ele; o SC2329 é o nome novo, do shellcheck do 26.04)
+# shellcheck disable=SC2016,SC2034,SC2317,SC2329
 
 # --- Prompt do Bash ---
 
