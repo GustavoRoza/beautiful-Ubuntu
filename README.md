@@ -180,7 +180,7 @@ O caminho de uma mudança:
 1. **Parta da `deploy`**, num fork se você não tem acesso de escrita ao repositório:
    ```bash
    git fetch origin
-   git switch -c minha-mudanca origin/deploy
+   git switch --no-track -c minha-mudanca origin/deploy   # o primeiro push: git push -u origin minha-mudanca
    ```
 2. **Faça a mudança com a documentação junto**, em português do Brasil. O que mudar no comportamento vai para [`docs/`](docs/README.md) e, se mudar o uso, para este README. As regras do código estão em [`docs/arquitetura.md`](docs/arquitetura.md) e [`docs/seguranca.md`](docs/seguranca.md). As principais: nada de dependência que se atualize sozinha (pacotes só do APT oficial; extensão da loja só com versão e SHA-256 fixos), nada de PPA nem `curl | sh`, e o script nunca roda como root.
 3. **Rode os testes** (ver [`docs/testes.md`](docs/testes.md)). Eles usam um HOME falso e um D-Bus só deles, então não mexem na sua sessão:
