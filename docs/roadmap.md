@@ -7,7 +7,7 @@ Ao implementar um item, marque-o aqui, documente em [etapas.md](etapas.md) e sig
 ## Visual da área de trabalho
 
 - [ ] **Papel de parede na tela de bloqueio** separado do da área de trabalho (`org.gnome.desktop.screensaver`). Hoje o bloqueio usa o mesmo da paleta. Exige `/org/gnome/desktop/screensaver/` em `DCONF_PATHS`.
-- [ ] **Terminal que acompanha a troca de modo feita pelo GNOME** (Ghostty `theme = light:…,dark:…`, Ptyxis com `[Light]`/`[Dark]`). Hoje, com paleta, o terminal fica no modo do script porque o prompt do Starship tem cores fixas; seria preciso um prompt que passe no contraste nos dois fundos. Com a `neutro` o descompasso fica mais visível: o papel de parede troca sozinho junto com o modo, e o terminal não.
+- [ ] **Terminal que acompanha a troca de modo feita pelo GNOME** (Ptyxis com `[Light]`/`[Dark]` na paleta). Hoje, com paleta, o terminal fica no modo do script porque o prompt tem cores fixas no `~/.bashrc`; seria preciso um prompt que passe no contraste nos dois fundos. Com a `neutro` o descompasso fica mais visível: o papel de parede troca sozinho junto com o modo, e o terminal não.
 - [ ] **Barra de cima:** dia da semana no relógio e porcentagem da bateria (`clock-show-weekday`, `show-battery-percentage` em `org.gnome.desktop.interface`, caminho que já está no backup).
 - [ ] **Botões da barra de título** (`org.gnome.desktop.wm.preferences button-layout`).
 - [ ] **Dock mais limpa:** esconder lixeira e unidades montadas (`show-trash`, `show-mounts`) e escolher a posição do botão de apps (`show-apps-at-top`).
@@ -23,16 +23,16 @@ Ao implementar um item, marque-o aqui, documente em [etapas.md](etapas.md) e sig
 
 ## Terminal
 
-- [ ] **Espaçamento interno e estilo de cursor** no Ghostty (`window-padding-x/y`, `cursor-style`).
-- [ ] **Personalizações do usuário que não sejam sobrescritas:** hoje `config.ghostty` e `starship.toml` são gerados por inteiro. O Ghostty aceita incluir um arquivo opcional (`config-file = ?…`), o que abriria espaço para um `user.ghostty`.
+- [ ] **Mais cores da paleta no Ptyxis:** `CursorForeground` (o fundo, como o `cursor-text` que o Ghostty tinha) e `TitlebarBackground`/`TitlebarForeground` (a superfície, hoje sem uso desde que a seleção do Ghostty saiu). O Ptyxis não tem cor de seleção na paleta.
 - [ ] **Ferramentas de terminal com cores coerentes** com a paleta (ex.: `bat`, `eza`, `fzf`), de forma opcional.
 - [ ] **Realce de sintaxe e autosugestões no Bash** com o ble.sh, se um dia ele entrar no APT oficial.
 
 ## Dívidas técnicas
 
-- [ ] **ShellCheck** num GitHub Action rodando a cada push.
+- [ ] **ShellCheck** num GitHub Action rodando a cada push (nos dois scripts).
+- [ ] **Ferramenta para atualizar o pin do Blur my Shell** (`tools/`): baixar a versão nova e a fixada, mostrar o diff, os padrões de risco e o SHA-256, e trocar as três constantes juntas. Hoje é o procedimento manual de [seguranca.md](seguranca.md#como-atualizar-a-versão-fixada).
+- [ ] **Revisão linha a linha do Blur my Shell v78.** A verificação de 2026-11-30 foi uma varredura dirigida (subprocessos, rede, injeção de entrada, tela de bloqueio).
 - [ ] **`TOTAL_STEPS` calculado automaticamente**, em vez de fixo em 12.
-- [ ] **Validar as opções que ainda passam sem checagem:** `UI_FONT`/`MONO_FONT` (formato "Família Tamanho"), `TERMINAL_OPACITY` (0–1), `DOCK_ICON_SIZE`, `NIGHT_LIGHT_TEMP`, `TERMINAL_BLUR`, `USE_LOCATION`, `CLIPBOARD_KEY`.
 - [ ] **`--dry-run`**, para ver o que mudaria sem aplicar.
 - [ ] **`--only` / `--skip ETAPA`**, para iterar numa etapa sem rodar todas.
 - [ ] **Limpeza de backups antigos**, sempre preservando o `original`.
@@ -51,3 +51,6 @@ Ao implementar um item, marque-o aqui, documente em [etapas.md](etapas.md) e sig
 - [x] **2026-11-29:** a paleta fica lembrada (`~/.config/setup-ubuntu/paleta`): rodar sem `--paleta` mantém as cores no terminal, no prompt e no vidro, sem regravar destaque nem papel de parede, e `--sem-paleta` as tira. As cores do prompt passaram a se chamar `PROMPT_*` (os nomes `CYAN*` ainda valem).
 - [x] **2026-11-29:** rolar o mouse sobre a dock troca de área de trabalho (`scroll-action 'switch-workspace'`), também sobre os ícones na dock pequena (`icon-size-fixed false`).
 - [x] **2026-11-30:** wallpapers com versão clara e escura: a paleta `neutro` (preto e branco) grava um em `picture-uri` e o outro em `picture-uri-dark`, e o GNOME troca junto com o modo. O extrator junta pares `NOME_escuro`/`NOME_claro` e monta em cinza a paleta de uma imagem sem cor.
+- [x] **2026-11-30:** análise de segurança das dependências ([seguranca.md](seguranca.md)). Saíram o Clipboard Indicator, o app Extensões (que fazia o Shell atualizar extensões sozinho), o Starship (o prompt agora é só do Bash, sem rodar nada dentro de repositórios) e o Ghostty (o terminal é o Ptyxis). O Blur my Shell ficou numa versão fixa, conferida por SHA-256 e fora da tela de bloqueio. O `remover-dependencias.sh` tira o que sobrou em computadores que rodaram uma versão antiga.
+- [x] **2026-11-30:** endurecimento do script: `PATH` fixo, `chsh` só com shell de `/etc/shells`, backup criado com `umask 077`, permissão dos dotfiles preservada, `--no-install-recommends`, `universe` só quando falta uma fonte. A prévia das paletas não carrega mais fontes do Google.
+- [x] **2026-11-30:** todas as opções são validadas no `preflight` (`UI_FONT`/`MONO_FONT`, `TERMINAL_OPACITY`, `DOCK_ICON_SIZE`, `NIGHT_LIGHT_TEMP`, `TERMINAL_BLUR`, `USE_LOCATION` e `SETUP_PYTHON` passaram a ser conferidas).

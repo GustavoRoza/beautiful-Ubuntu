@@ -9,7 +9,7 @@
 #   ./setup-ubuntu.sh --restore [DIR]   volta a um backup (padrão: o primeiro já feito)
 #   ./setup-ubuntu.sh --help
 #
-# Ajustes por variável de ambiente, ex.: TERMINAL_APP=ptyxis ./setup-ubuntu.sh --paleta azul
+# Ajustes por variável de ambiente, ex.: GLASS_BLUR=20 ./setup-ubuntu.sh --paleta azul
 #
 # O que mudou nas versões recentes e foi levado em conta:
 #  - GNOME 50 é só Wayland: não dá para reiniciar o Shell (Alt+F2 r), então extensões
@@ -19,19 +19,22 @@
 #    exatamente como o app Configurações faz — nenhum tema de terceiros é necessário.
 #  - As extensões do próprio Ubuntu (dock, tiling-assistant) vêm em gnome-shell-ubuntu-extensions
 #    e são ligadas pelo modo de sessão; para desligar uma delas usa-se disabled-extensions.
-#  - Extensões são baixadas do extensions.gnome.org pela mesma API que o gext usa, sem o gext:
-#    ele tenta reiniciar o Shell (inócuo no GNOME 50, mas desnecessário) e puxa dependências do PyPI.
-#    O Shell só atualiza extensões sozinho se o app Extensões estiver instalado, então ele entra.
-#  - Ptyxis é o terminal padrão; Ghostty 1.3 está no universe. Ctrl+Alt+T chama xdg-terminal-exec.
+#  - Extensão de terceiros roda dentro do compositor, com acesso a teclado, tela e área de
+#    transferência. Por isso só entra uma, o Blur my Shell, numa versão fixa conferida por SHA-256
+#    e fora da tela de bloqueio. O Shell só a atualizaria sozinho com o app Extensões instalado, e
+#    o script não o instala (ver docs/seguranca.md).
+#  - Ptyxis é o terminal padrão do Ubuntu (main) e o único que o script configura.
 #  - As fontes do macOS (SF Pro/SF Mono) só podem ser usadas em sistemas Apple, pela licença.
 #    No lugar: Inter (a alternativa aberta mais próxima da SF Pro) e Hack (mesma base
 #    Bitstream Vera/DejaVu da Menlo, a fonte de terminal do Mac antes da SF Mono).
 if [ -z "${BASH_VERSION:-}" ]; then echo "Execute com bash: ./setup-ubuntu.sh" >&2; exit 1; fi
 set -Eeuo pipefail
+# Só programas do sistema: um executável de mesmo nome em ~/.local/bin (ou em outra pasta do PATH
+# do usuário) não intercepta o sudo, que recebe a senha, nem os outros comandos do script
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 
 # --- Opções ---
-: "${TERMINAL_APP:=auto}"          # auto | ghostty | ptyxis
-: "${ACCENT:=}"                    # blue teal green yellow orange red pink purple slate brown (vazio: o da paleta, com --paleta, ou nenhum)
+: "${ACCENT:=}"                 # blue teal green yellow orange red pink purple slate brown (vazio: o da paleta, com --paleta, ou nenhum)
 : "${UI_FONT:=Inter 11}"            # interface, documentos e títulos de janela
 : "${MONO_FONT:=Hack 11}"           # monoespaçada do sistema e do terminal
 # Cores do prompt (#rrggbb): só valem com uma paleta e, vazias, vêm dela.
@@ -48,7 +51,6 @@ set -Eeuo pipefail
 : "${DOCK_PEEK_MS:=1500}"          # ao trocar de área de trabalho a dock aparece por X ms (0 = não)
 : "${NIGHT_LIGHT_TEMP:=3500}"      # Kelvin; o padrão do GNOME (2700) é bem alaranjado
 : "${USE_LOCATION:=1}"             # localização com precisão de cidade, para o pôr/nascer do sol
-: "${CLIPBOARD_KEY:=<Super>v}"
 : "${SETUP_PYTHON:=/usr/bin/python3}"
 
 readonly CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -60,13 +62,24 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 readonly SCRIPT_DIR WALLPAPER_DIR="$DATA_HOME/backgrounds"
 readonly PALETA_ESTADO="$CONFIG_HOME/setup-ubuntu/paleta"   # a última paleta aplicada (ver remember_palette)
 readonly EXT_BLUR=blur-my-shell@aunetx
-readonly EXT_CLIP=clipboard-indicator@tudmotu.com
+# Versão fixa do Blur my Shell: o version_tag do extensions.gnome.org e o SHA-256 do zip dele.
+# Para atualizar, leia o diff da versão nova e troque os três valores juntos (docs/seguranca.md)
+readonly EXT_BLUR_VERSION=78 EXT_BLUR_TAG=78246
+readonly EXT_BLUR_SHA256=065d53b27dff3bbdd867deeab0316c030da7702c8c313c2a734d0eb05cf4f4a7
+readonly EXT_PIN_FILE=.setup-ubuntu-sha256   # dentro da pasta da extensão: o SHA-256 instalado
 readonly EXT_TILE=tilingshell@ferrarodomenico.com
 readonly EXT_UBUNTU_TILING=tiling-assistant@ubuntu.com
 readonly EXT_PEEK=dock-peek@setup-ubuntu     # extensão local, gerada pelo script
-readonly EXTENSIONS=("$EXT_BLUR" "$EXT_CLIP")
+readonly EXTENSIONS=("$EXT_BLUR")
 readonly RETIRED_EXTENSIONS=("$EXT_TILE")   # instaladas por versões anteriores do script
-readonly PACKAGES=(fonts-inter fonts-hack gnome-shell-extension-prefs python3-gi dconf-cli libglib2.0-bin)
+# Instalados por versões anteriores e tirados por segurança. O script só avisa que ficaram:
+# quem os remove é o remover-dependencias.sh, que pede confirmação (docs/seguranca.md)
+readonly LEGACY_EXTENSIONS=(clipboard-indicator@tudmotu.com)
+readonly LEGACY_PACKAGES=(gnome-shell-extension-prefs starship ghostty)
+# Apps que fazem o GNOME Shell atualizar extensões sozinho (updatesSupported, em extensionSystem.js)
+readonly UPDATER_APPS=(org.gnome.Extensions.desktop com.mattjakeman.ExtensionManager.desktop)
+readonly PACKAGES=(fonts-inter fonts-hack python3-gi dconf-cli libglib2.0-bin)
+readonly TERM_DESKTOP=org.gnome.Ptyxis.desktop TERM_WM_CLASS=org.gnome.Ptyxis
 # Caminhos do dconf que o script altera (salvos à parte para a restauração)
 readonly DCONF_PATHS=(/org/gnome/desktop/interface/ /org/gnome/desktop/wm/preferences/
                       /org/gnome/desktop/peripherals/touchpad/ /org/gnome/mutter/
@@ -81,7 +94,7 @@ readonly BLUR_PIPELINE_POPUP=pipeline_setup_glass_popup
 # Escolhas da linha de comando e cores resolvidas (main, recall_palette e resolve_colors preenchem).
 # PALETA_ORIGEM: "pedida" (--paleta), "lembrada" (a da última execução) ou vazia (nenhuma)
 PALETA="" PALETA_ORIGEM="" SEM_PALETA=0 MODO_PEDIDO="" MODO=""
-GLASS_VEIL="" PAL_BG="" PAL_FG="" PAL_CURSOR="" PAL_SEL="" PALETTE=()
+GLASS_VEIL="" PAL_BG="" PAL_FG="" PAL_CURSOR="" PALETTE=()
 
 # Uma paleta por wallpaper de wlppr/ (ou por par NOME_escuro/NOME_claro, um para cada modo), com
 # variante escura e clara, contraste já conferido. Uma imagem sem cor dá a paleta neutro, em cinzas.
@@ -276,13 +289,15 @@ track_file() {  # track_file MODO CAMINHO  (MODO: file | block)
   fi
 }
 install_if_changed() {  # install_if_changed TEMP DESTINO MODO
-  local tmp=$1 dest=$2
+  local tmp=$1 dest=$2 perm=0644
   if [[ -f $dest ]] && cmp -s "$tmp" "$dest"; then
     rm -f "$tmp"; ok "$(tildify "$dest") (sem mudanças)"; return 0
   fi
   track_file "$3" "$dest"
   mkdir -p "$(dirname "$dest")"
-  install -m 0644 "$tmp" "$dest"
+  # Um arquivo que já existe mantém a permissão dele: um ~/.bashrc 0600 não vira 0644
+  if [[ -f $dest ]]; then perm=$(stat -c %a -- "$dest"); fi
+  install -m "$perm" "$tmp" "$dest"
   rm -f "$tmp"
   ok "$(tildify "$dest")"
 }
@@ -329,8 +344,34 @@ yaru_variant() {  # mesmo mapeamento accent → Yaru usado pelo libadwaita do Ub
     slate) echo sage ;; brown) echo wartybrown ;; *) return 1 ;;
   esac
 }
-terminal_desktop() { [[ $TERM_CHOICE == ghostty ]] && echo com.mitchellh.ghostty.desktop || echo org.gnome.Ptyxis.desktop; }
-terminal_wm_class() { [[ $TERM_CHOICE == ghostty ]] && echo com.mitchellh.ghostty || echo org.gnome.Ptyxis; }
+valid_shell() {  # o caminho é um shell de /etc/shells? (como root, o chsh aceitaria qualquer um)
+  [[ $1 == /* && -x $1 ]] && grep -qxF -- "$1" /etc/shells
+}
+updater_apps() {  # imprime os apps instalados que fazem o Shell atualizar extensões sozinho
+  local dirs=() d id
+  IFS=: read -ra dirs <<<"${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+  dirs+=("$DATA_HOME" "$DATA_HOME/flatpak/exports/share" /var/lib/flatpak/exports/share)
+  for id in "${UPDATER_APPS[@]}"; do
+    for d in "${dirs[@]}"; do
+      if [[ -f $d/applications/$id ]]; then printf '%s\n' "$id"; break; fi
+    done
+  done
+}
+legacy_leftovers() {  # avisa do que versões anteriores instalaram e o script deixou de usar
+  local found=() uuid p b orig=$BACKUP_ROOT/original/extensions-before.txt
+  for uuid in "${LEGACY_EXTENSIONS[@]}"; do
+    # Só a que o script instalou: sem backup antigo, ou listada nele, ela já era sua
+    if [[ -d $EXT_DIR/$uuid && -f $orig ]] && ! grep -qxF -- "$uuid" "$orig"; then found+=("$uuid"); fi
+  done
+  for p in "${LEGACY_PACKAGES[@]}"; do
+    pkg_installed "$p" || continue
+    for b in "$BACKUP_ROOT"/*/packages-installed.txt; do
+      if grep -qxF -- "$p" "$b" 2>/dev/null; then found+=("$p"); break; fi
+    done
+  done
+  (( ${#found[@]} )) || return 0
+  warn "Instalados por uma versão anterior do script e retirados por segurança: ${found[*]}. Para removê-los: ./remover-dependencias.sh (veja docs/seguranca.md)"
+}
 
 # Paletas
 current_mode() {  # como o app Configurações: escuro só com prefer-dark
@@ -404,7 +445,7 @@ resolve_colors() {  # a paleta preenche só o que não veio do ambiente
   : "${GLASS_TINT:=$P_VIDRO}"
   : "${PROMPT_COLOR:=$P_PRIMARIA}" "${PROMPT_USER_COLOR:=$P_SECUNDARIA}"
   : "${PROMPT_DIR_COLOR:=$P_PASTA}" "${PROMPT_BRANCH_COLOR:=$P_ACENTO}"
-  GLASS_VEIL=$P_FUNDO PAL_BG=$P_FUNDO PAL_FG=$P_TEXTO PAL_CURSOR=$PROMPT_COLOR PAL_SEL=$P_SUPERFICIE
+  GLASS_VEIL=$P_FUNDO PAL_BG=$P_FUNDO PAL_FG=$P_TEXTO PAL_CURSOR=$PROMPT_COLOR
   PALETTE=("${P_ANSI[@]}")
 }
 
@@ -418,7 +459,13 @@ preflight() {
   for c in gnome-shell gsettings apt-get apt-cache dpkg-query getent fc-list; do
     command -v "$c" >/dev/null || die "Comando necessário não encontrado: $c"
   done
-  case $TERMINAL_APP in auto | ghostty | ptyxis) ;; *) die "TERMINAL_APP deve ser auto, ghostty ou ptyxis";; esac
+  [[ $SETUP_PYTHON == /* && -x $SETUP_PYTHON ]] || die "SETUP_PYTHON deve ser o caminho absoluto de um python3 (recebi '$SETUP_PYTHON')"
+  if [[ -n ${TERMINAL_APP:-} ]]; then
+    warn "TERMINAL_APP não existe mais: o Ghostty saiu do script por segurança e o terminal é o Ptyxis (ignorada)"
+  fi
+  if [[ -n ${CLIPBOARD_KEY:-} ]]; then
+    warn "CLIPBOARD_KEY não existe mais: o Clipboard Indicator saiu do script por segurança (ignorada)"
+  fi
   if [[ -n ${CYAN:-}${CYAN_USER:-}${CYAN_LIGHT:-}${CYAN_BRANCH:-} ]]; then
     warn "CYAN, CYAN_USER, CYAN_LIGHT e CYAN_BRANCH agora se chamam PROMPT_COLOR, PROMPT_USER_COLOR, PROMPT_DIR_COLOR e PROMPT_BRANCH_COLOR (os nomes antigos ainda valem)"
   fi
@@ -429,6 +476,19 @@ preflight() {
   [[ $DOCK_PEEK_MS =~ ^[0-9]+$ ]] || die "DOCK_PEEK_MS deve ser um número de milissegundos"
   if [[ ! $GLASS_BLUR =~ ^[0-9]+$ ]] || (( GLASS_BLUR > 48 )); then die "GLASS_BLUR deve ser um número de 0 a 48"; fi
   [[ -z $GLASS_TINT || $GLASS_TINT =~ ^#[0-9A-Fa-f]{6}$ ]] || die "GLASS_TINT deve ser vazio ou uma cor #rrggbb (recebi '$GLASS_TINT')"
+  # Os valores abaixo vão dentro de literais do gsettings ('…'): aspas ou barras quebrariam a gravação
+  for c in UI_FONT MONO_FONT; do
+    [[ ${!c} =~ ^[^\'\"\\]+\ [0-9]+(\.[0-9]+)?$ ]] || die "$c deve ser \"Família Tamanho\", sem aspas (recebi '${!c}')"
+  done
+  [[ $TERMINAL_OPACITY =~ ^(0(\.[0-9]+)?|1(\.0+)?)$ ]] || die "TERMINAL_OPACITY deve ser um número de 0 a 1 (recebi '$TERMINAL_OPACITY')"
+  if [[ ! $DOCK_ICON_SIZE =~ ^[0-9]+$ ]] || (( DOCK_ICON_SIZE < 16 || DOCK_ICON_SIZE > 128 )); then
+    die "DOCK_ICON_SIZE deve ser um número de 16 a 128 (recebi '$DOCK_ICON_SIZE')"
+  fi
+  if [[ ! $NIGHT_LIGHT_TEMP =~ ^[0-9]+$ ]] || (( NIGHT_LIGHT_TEMP < 1700 || NIGHT_LIGHT_TEMP > 6500 )); then
+    die "NIGHT_LIGHT_TEMP deve ser de 1700 a 6500 Kelvin (recebi '$NIGHT_LIGHT_TEMP')"
+  fi
+  [[ $TERMINAL_BLUR =~ ^[01]$ ]] || die "TERMINAL_BLUR deve ser 0 ou 1 (recebi '$TERMINAL_BLUR')"
+  [[ $USE_LOCATION =~ ^[01]$ ]] || die "USE_LOCATION deve ser 0 ou 1 (recebi '$USE_LOCATION')"
   if [[ -n $PALETA ]]; then
     for c in PROMPT_COLOR PROMPT_USER_COLOR PROMPT_DIR_COLOR PROMPT_BRANCH_COLOR; do
       [[ ${!c} =~ ^#[0-9A-Fa-f]{6}$ ]] || die "$c deve ser uma cor no formato #rrggbb (recebi '${!c}')"
@@ -469,8 +529,9 @@ preflight() {
   BEFORE_SHELL=$(login_shell)
   BEFORE_PKGS=() BEFORE_EXTS=()
   local p d
-  for p in "${PACKAGES[@]}" starship ghostty; do pkg_installed "$p" && BEFORE_PKGS+=("$p"); done
+  for p in "${PACKAGES[@]}" "${LEGACY_PACKAGES[@]}"; do pkg_installed "$p" && BEFORE_PKGS+=("$p"); done
   for d in "$EXT_DIR"/*/; do [[ -d $d ]] && BEFORE_EXTS+=("$(basename "$d")"); done
+  legacy_leftovers
   ok "Ambiente compatível"
 }
 
@@ -478,47 +539,34 @@ preflight() {
 ensure_universe() {
   grep -rqsE '^(Components:.*[[:space:]]universe([[:space:]]|$)|deb .*[[:space:]]universe([[:space:]]|$))' \
     /etc/apt/sources.list /etc/apt/sources.list.d/ && return 0
-  info "Habilitando o componente oficial 'universe' (Ghostty, Starship e fontes)"
+  info "Habilitando o componente oficial 'universe' (fontes Inter e Hack)"
   sudo add-apt-repository -y universe
 }
 install_packages() {
   step "Pacotes do sistema (APT oficial)"
-  local want=("${PACKAGES[@]}") missing=() installable=() p
-  if [[ -n $PALETA ]]; then want+=(starship); fi   # o prompt só é configurado com uma paleta (pedida ou lembrada)
-  [[ $TERMINAL_APP == ptyxis ]] || want+=(ghostty)
-  for p in "${want[@]}"; do pkg_installed "$p" || missing+=("$p"); done
+  local missing=() installable=() p
+  for p in "${PACKAGES[@]}"; do pkg_installed "$p" || missing+=("$p"); done
 
   if (( ${#missing[@]} == 0 )); then
     ok "Todos os pacotes já estão instalados (sudo não foi necessário)"
   else
     info "Serão instalados: ${missing[*]} (o sudo vai pedir sua senha)"
-    ensure_universe
+    # Só as fontes vêm do universe; o resto é do main, que já vem habilitado
+    if [[ " ${missing[*]} " == *" fonts-"* ]]; then ensure_universe; fi
     sudo apt-get update -qq || warn "apt-get update falhou; tentando instalar assim mesmo"
     apt_has_candidate bash || die "Não consegui ler o índice do APT (apt-cache policy bash). Rode 'sudo apt update' e tente de novo."
     for p in "${missing[@]}"; do
       if apt_has_candidate "$p"; then installable+=("$p"); else warn "Pacote indisponível nos repositórios: $p"; fi
     done
-    # Nada instalável e não faltava só o Ghostty (que pode mesmo não existir nesta versão): o APT está com problema
-    if (( ${#installable[@]} == 0 )) && [[ " ${missing[*]} " != " ghostty " ]]; then
-      die "O APT não encontrou nenhum dos pacotes. Verifique a internet e rode 'sudo apt update'."
-    fi
-    if (( ${#installable[@]} )); then
-      sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y "${installable[@]}"
-      INSTALLED_PKGS=("${installable[@]}")
-      ok "Instalados: ${installable[*]}"
-    fi
+    (( ${#installable[@]} )) || die "O APT não encontrou nenhum dos pacotes. Verifique a internet e rode 'sudo apt update'."
+    # Sem os "recomendados": entra só o que foi pedido e as dependências obrigatórias dele
+    sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${installable[@]}"
+    INSTALLED_PKGS=("${installable[@]}")
+    ok "Instalados: ${installable[*]}"
   fi
 
   "$SETUP_PYTHON" -I -c 'import gi' 2>/dev/null || die "python3-gi é necessário (sudo apt install python3-gi)."
   command -v dconf >/dev/null || die "dconf não encontrado (sudo apt install dconf-cli)."
-
-  if [[ $TERMINAL_APP != ptyxis ]] && command -v ghostty >/dev/null; then
-    TERM_CHOICE=ghostty
-  else
-    [[ $TERMINAL_APP == ghostty ]] && warn "Ghostty não pôde ser instalado; usando Ptyxis."
-    TERM_CHOICE=ptyxis
-  fi
-  ok "Terminal escolhido: $TERM_CHOICE"
 }
 
 # --- 3. Backup ---
@@ -528,8 +576,10 @@ make_backup() {
   ts=$(date +%Y%m%d-%H%M%S)
   [[ -e $BACKUP_ROOT/$ts ]] && ts+="-$$"
   BACKUP_DIR="$BACKUP_ROOT/$ts"
-  mkdir -p "$BACKUP_DIR/dconf" "$BACKUP_DIR/files"
-  chmod 700 "$BACKUP_ROOT"   # o dump do dconf inclui histórico de comandos e afins
+  # O dump do dconf inclui histórico de comandos e afins: as pastas já nascem fechadas (umask 077),
+  # sem um intervalo em que outro usuário poderia entrar antes do chmod
+  (umask 077 && mkdir -p "$BACKUP_DIR/dconf" "$BACKUP_DIR/files")
+  chmod 700 "$BACKUP_ROOT"   # vale também para um ~/setup-ubuntu-backup criado por versões antigas
   dconf dump / >"$BACKUP_DIR/backup-dconf-$ts.ini"
   : >"$BACKUP_DIR/dconf/index.tsv"
   for p in "${DCONF_PATHS[@]}"; do
@@ -707,21 +757,28 @@ apply_dock() {
 }
 
 # --- 8. Extensões ---
-ego_install() {  # baixa a versão certa para este Shell e imprime o número dela
-  "$SETUP_PYTHON" -I - "$1" "$SHELL_VERSION" "$EXT_DIR" <<'PY'
-import io, json, os, shutil, sys, time, urllib.error, urllib.parse, urllib.request, zipfile
-uuid, shell, root = sys.argv[1:4]
-base = "https://extensions.gnome.org"  # mesma API do gext: extension-info → download_url
+ego_install() {  # ego_install UUID VERSION_TAG SHA256: instala a versão fixada e imprime o número dela
+  "$SETUP_PYTHON" -I - "$1" "$2" "$3" "$EXT_DIR" "$EXT_PIN_FILE" <<'PY'
+import hashlib, io, json, os, shutil, sys, time, urllib.error, urllib.parse, urllib.request, zipfile
+uuid, tag, sha256, root, pin_file = sys.argv[1:6]
+# A versão vem do version_tag, e não da API "a mais nova para este GNOME": toda execução instala
+# os mesmos bytes, e o SHA-256 é conferido antes de o zip ser sequer aberto
+url = ("https://extensions.gnome.org/download-extension/" + urllib.parse.quote(uuid, safe="@.")
+       + ".shell-extension.zip?" + urllib.parse.urlencode({"version_tag": tag}))
+LIMITE = 8 * 1024 * 1024  # o zip da v78 tem 450 KB
 
-def fetch(url, timeout):
+def fetch():
     req = urllib.request.Request(url, headers={"User-Agent": "setup-ubuntu.sh"})
     for attempt in range(3):
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
-                return r.read()
+            with urllib.request.urlopen(req, timeout=60) as r:
+                data = r.read(LIMITE + 1)
+            if len(data) > LIMITE:
+                sys.exit(f"{uuid}: download maior que {LIMITE // 2**20} MB (recusado)")
+            return data
         except urllib.error.HTTPError as e:
             if e.code == 404:
-                sys.exit(f"{uuid}: sem versão para o GNOME {shell}")
+                sys.exit(f"{uuid}: a versão fixada (version_tag {tag}) não está mais no extensions.gnome.org")
             if e.code < 500 or attempt == 2:
                 sys.exit(f"{uuid}: HTTP {e.code}")
         except (urllib.error.URLError, TimeoutError) as e:
@@ -729,13 +786,10 @@ def fetch(url, timeout):
                 sys.exit(f"{uuid}: falha de rede ({e})")
         time.sleep(2 * (attempt + 1))
 
-try:
-    info = json.loads(fetch(f"{base}/extension-info/?" + urllib.parse.urlencode({"uuid": uuid, "shell_version": shell}), 30))
-except ValueError:
-    sys.exit(f"{uuid}: resposta inválida do extensions.gnome.org")
-if not info.get("download_url"):
-    sys.exit(f"{uuid}: sem versão para o GNOME {shell}")
-data = fetch(base + info["download_url"], 120)
+data = fetch()
+got = hashlib.sha256(data).hexdigest()
+if got != sha256:
+    sys.exit(f"{uuid}: SHA-256 {got} diferente do fixado no script; nada foi instalado")
 dest = os.path.join(root, uuid)
 tmp = dest + ".tmp"
 shutil.rmtree(tmp, ignore_errors=True)
@@ -749,12 +803,26 @@ try:
         z.extractall(tmp)
 except zipfile.BadZipFile:
     sys.exit(f"{uuid}: download corrompido")
-if not os.path.isfile(os.path.join(tmp, "metadata.json")):
+meta_path = os.path.join(tmp, "metadata.json")
+try:
+    with open(meta_path, encoding="utf-8") as f:
+        meta = json.load(f)
+except (OSError, ValueError):
+    meta = {}
+if meta.get("uuid") != uuid:
     shutil.rmtree(tmp, ignore_errors=True)
-    sys.exit(f"{uuid}: pacote sem metadata.json")
+    sys.exit(f"{uuid}: pacote sem metadata.json válido")
+# Fora da tela de bloqueio: sem "unlock-dialog", o Shell desliga a extensão ao bloquear a sessão,
+# e o código dela não roda (nem troca funções) no diálogo de desbloqueio
+meta["session-modes"] = [m for m in meta.get("session-modes", ["user"]) if m != "unlock-dialog"] or ["user"]
+with open(meta_path, "w", encoding="utf-8") as f:
+    json.dump(meta, f, indent=2, ensure_ascii=False)
+    f.write("\n")
+with open(os.path.join(tmp, pin_file), "w", encoding="ascii") as f:
+    f.write(sha256 + "\n")
 shutil.rmtree(dest, ignore_errors=True)
 os.rename(tmp, dest)
-print(info.get("version", "?"))
+print(meta.get("version", "?"))
 PY
 }
 compile_schemas() {
@@ -893,25 +961,42 @@ install_dock_peek() {
   ok "Dock aparece por ${secs}s ao trocar de área de trabalho ($EXT_PEEK)"
   APPLIED+=("Dock aparece por ${secs}s ao trocar de área de trabalho")
 }
-install_extensions() {
-  step "Extensões: Blur my Shell, Clipboard Indicator e dock-peek"
-  remove_retired_extensions
-  mkdir -p "$EXT_DIR"
-  local uuid ver
-  for uuid in "${EXTENSIONS[@]}"; do
-    if [[ -f $EXT_DIR/$uuid/metadata.json ]]; then
-      ok "$uuid já instalada (o Shell busca atualizações sozinho)"
-    elif ver=$(ego_install "$uuid"); then
-      ok "$uuid v$ver baixada do extensions.gnome.org"
+install_blur() {  # o Blur my Shell na versão fixada; qualquer outra (atualizada pelo Shell, antiga) é trocada
+  local dir=$EXT_DIR/$EXT_BLUR pending=$DATA_HOME/gnome-shell/extension-updates/$EXT_BLUR pin="" cur ver apps
+  # Atualização que o Shell baixou e aplicaria no próximo login, por cima da versão fixada
+  if [[ -d $pending ]]; then
+    rm -rf -- "${pending:?}"
+    ok "Atualização pendente do Blur my Shell descartada (não é a versão fixada)"
+  fi
+  if [[ -f $dir/$EXT_PIN_FILE ]]; then pin=$(<"$dir/$EXT_PIN_FILE"); fi
+  if [[ $pin == "$EXT_BLUR_SHA256" ]]; then
+    ok "$EXT_BLUR v$EXT_BLUR_VERSION já instalada (versão fixada)"
+  else
+    if [[ -f $dir/metadata.json ]]; then
+      cur=$(grep -oE '"version": *[0-9]+' "$dir/metadata.json" | grep -oE '[0-9]+$') || cur="?"
+      info "O Blur my Shell instalado (v$cur) não foi conferido contra o SHA-256 fixado; reinstalando a v$EXT_BLUR_VERSION"
+    fi
+    if ver=$(ego_install "$EXT_BLUR" "$EXT_BLUR_TAG" "$EXT_BLUR_SHA256"); then
+      ok "$EXT_BLUR v$ver baixada do extensions.gnome.org (SHA-256 conferido; fora da tela de bloqueio)"
       [[ " ${NEED_RELOGIN[*]} " == *"extensões"* ]] || NEED_RELOGIN+=("as extensões novas (o Wayland não recarrega o Shell)")
     else
-      warn "Não foi possível instalar $uuid (sem rede? rode o script de novo depois)"
-      continue
+      warn "Não foi possível instalar $EXT_BLUR na versão fixada (sem rede? rode o script de novo depois)"
+      return 0
     fi
-    compile_schemas "$uuid"
-    grep -q "\"$SHELL_MAJOR\"" "$EXT_DIR/$uuid/metadata.json" || warn "$uuid não declara suporte ao GNOME $SHELL_MAJOR"
-    OK_EXTS+=("$uuid")
-  done
+  fi
+  compile_schemas "$EXT_BLUR"
+  grep -q "\"$SHELL_MAJOR\"" "$dir/metadata.json" || warn "$EXT_BLUR v$EXT_BLUR_VERSION não declara suporte ao GNOME $SHELL_MAJOR"
+  OK_EXTS+=("$EXT_BLUR")
+  apps=$(updater_apps | paste -sd ' ')
+  if [[ -n $apps ]]; then
+    warn "Instalado: $apps. Com ele o GNOME Shell atualiza as extensões sozinho e troca o Blur my Shell fixado pela versão mais nova no próximo login. Para manter a versão auditada, remova o app (docs/seguranca.md); rodar o script de novo volta à fixada"
+  fi
+}
+install_extensions() {
+  step "Extensões: Blur my Shell (versão fixa) e dock-peek"
+  remove_retired_extensions
+  mkdir -p "$EXT_DIR"
+  install_blur
   install_dock_peek
   (( ${#OK_EXTS[@]} )) || { warn "Nenhuma extensão instalada"; return 0; }
 
@@ -1050,10 +1135,13 @@ configure_blur() {
   #   Liquid Glass claro   barra de cima, dock e pastas de apps
   #   vidro dos menus      menus, Configurações rápidas, calendário, notificações, Alt+Tab,
   #                        avisos de volume/brilho e diálogos (véu escuro ou claro, como o texto do Shell)
-  #   fosco claro          visão geral, tela de bloqueio, captura de tela e terminal
+  #   fosco claro          visão geral, captura de tela e terminal
+  # A tela de bloqueio fica de fora: a extensão é desligada ao bloquear (ver ego_install) e o
+  # GNOME já desfoca o papel de parede ali sozinho
   local -A where=([panel]=$pd [dash-to-dock]=$pd [appfolder]=$pd [popup]=$pp
-                  [overview]=$p [lockscreen]=$p [screenshot]=$p)
-  for c in panel dash-to-dock appfolder popup overview lockscreen screenshot; do
+                  [overview]=$p [screenshot]=$p)
+  bms_set lockscreen blur false
+  for c in panel dash-to-dock appfolder popup overview screenshot; do
     if ! gsettings --schemadir "$dir" list-keys "$s.$c" >/dev/null 2>&1; then
       info "Componente '$c' não existe nesta versão do Blur my Shell (ignorado)"
       continue
@@ -1078,22 +1166,22 @@ configure_blur() {
   if (( vidro )); then
     ok "Liquid Glass claro: barra de cima, dock e pastas (desfoque $GLASS_BLUR${GLASS_TINT:+, tom $GLASS_TINT})"
     ok "Vidro dos menus com véu ${MODO}${GLASS_VEIL:+ ($GLASS_VEIL)}: menus, Configurações rápidas, notificações, Alt+Tab, volume/brilho e diálogos"
-    ok "Vidro fosco: visão geral, tela de bloqueio e captura de tela${GLASS_VEIL:+ (véu de 10% de $GLASS_VEIL)}"
+    ok "Vidro fosco: visão geral e captura de tela${GLASS_VEIL:+ (véu de 10% de $GLASS_VEIL)}"
   else
-    ok "Blur padrão do Blur my Shell na barra de cima, dock, pastas, menus, visão geral, tela de bloqueio e captura de tela"
+    ok "Blur padrão do Blur my Shell na barra de cima, dock, pastas, menus, visão geral e captura de tela"
   fi
-  local fosco="visão geral, tela de bloqueio e captura de tela"
+  local fosco="visão geral e captura de tela"
   if [[ $TERMINAL_BLUR == 1 ]]; then
-    fosco="visão geral, tela de bloqueio, captura de tela e atrás do terminal"
+    fosco="visão geral, captura de tela e atrás do terminal"
     # Blur atrás da janela do terminal: o fundo translúcido dele vira vidro fosco
     xset "$EXT_BLUR" "$s.applications" blur true
     xset "$EXT_BLUR" "$s.applications" enable-all false
-    strv --schemadir "$dir" "$s.applications" whitelist add "$(terminal_wm_class)"
+    strv --schemadir "$dir" "$s.applications" whitelist add "$TERM_WM_CLASS"
     xset "$EXT_BLUR" "$s.applications" opacity 255          # texto do terminal 100% opaco
     xset "$EXT_BLUR" "$s.applications" dynamic-opacity false
     xset "$EXT_BLUR" "$s.applications" blur-on-overview false
     xset "$EXT_BLUR" "$s.applications" pipeline "'$p'"
-    ok "Blur atrás do terminal ($(terminal_wm_class))"
+    ok "Blur atrás do terminal ($TERM_WM_CLASS)"
   fi
   if (( vidro )); then
     APPLIED+=("Liquid Glass na barra de cima, dock, pastas, menus, notificações, Alt+Tab e volume/brilho")
@@ -1102,56 +1190,22 @@ configure_blur() {
     APPLIED+=("Blur padrão do Blur my Shell na barra de cima, dock, pastas, menus, $fosco")
   fi
 }
-configure_clipboard() {
-  local s=org.gnome.shell.extensions.clipboard-indicator
-  xset "$EXT_CLIP" $s enable-keybindings true
-  xset "$EXT_CLIP" $s toggle-menu "['$CLIPBOARD_KEY']"
-  xset "$EXT_CLIP" $s history-size 50
-  xset "$EXT_CLIP" $s move-item-first true
-  # Super+V abria a lista de notificações, que segue em Super+M
-  strv org.gnome.shell.keybindings toggle-message-tray remove "$CLIPBOARD_KEY"
-  ok "Clipboard Indicator: histórico de 50 itens em $CLIPBOARD_KEY"
-  APPLIED+=("Histórico da área de transferência em $CLIPBOARD_KEY (notificações em Super+M)")
-}
 configure_extensions() {
-  step "Configurando as extensões"
-  if ext_schemadir "$EXT_BLUR" >/dev/null; then configure_blur; fi
-  if ext_schemadir "$EXT_CLIP" >/dev/null; then configure_clipboard; fi
+  step "Configurando o vidro (Blur my Shell)"
+  if ext_schemadir "$EXT_BLUR" >/dev/null; then
+    configure_blur
+  else
+    info "Blur my Shell não instalado; vidro não configurado"
+  fi
   return 0
 }
 
 # --- 10. Terminal ---
-ghostty_theme() {
-  printf '# Paleta %s, modo %s (setup-ubuntu.sh)\n' "$PALETA" "$MODO"
-  printf 'background = %s\nforeground = %s\n' "$PAL_BG" "$PAL_FG"
-  printf 'cursor-color = %s\ncursor-text = %s\n' "$PAL_CURSOR" "$PAL_BG"
-  printf 'selection-background = %s\nselection-foreground = %s\n' "$PAL_SEL" "$PAL_FG"
-  local i
-  for i in "${!PALETTE[@]}"; do printf 'palette = %d=%s\n' "$i" "${PALETTE[$i]}"; done
-}
 ptyxis_palette() {
   printf '[Palette]\nName=%s (setup-ubuntu)\n' "${PALETA^}"
   printf 'Background=%s\nForeground=%s\nCursor=%s\n' "$PAL_BG" "$PAL_FG" "$PAL_CURSOR"
   local i
   for i in "${!PALETTE[@]}"; do printf 'Color%d=%s\n' "$i" "${PALETTE[$i]}"; done
-}
-configure_ghostty() {
-  if [[ -n $PALETA ]]; then ghostty_theme | write_managed "$CONFIG_HOME/ghostty/themes/setup-$PALETA"; fi
-  # Só o tema da paleta (se houver), a fonte e o fundo translúcido; o resto fica no padrão do Ghostty
-  {
-    printf '# Gerado por setup-ubuntu.sh (Ghostty 1.3 · Ubuntu 26.04)\n'
-    if [[ -n $PALETA ]]; then printf 'theme = setup-%s\n' "$PALETA"; fi
-    cat <<EOF
-font-family = ${MONO_FONT% *}
-background-opacity = $TERMINAL_OPACITY
-# background-blur só funciona no KDE/macOS; no GNOME o blur vem do Blur my Shell
-# O "colar" do Clipboard Indicator envia Ctrl+Shift+Insert quando o foco é um terminal
-keybind = ctrl+shift+insert=paste_from_clipboard
-EOF
-  } | write_managed "$CONFIG_HOME/ghostty/config.ghostty"
-  [[ -f $CONFIG_HOME/ghostty/config ]] &&
-    info "Existe também ~/.config/ghostty/config (legado); o config.ghostty é lido depois e prevalece"
-  return 0
 }
 configure_ptyxis() {
   local p=org.gnome.Ptyxis uuid uuids
@@ -1192,68 +1246,18 @@ configure_ptyxis() {
   ok "Ptyxis: ${PALETA:+paleta $PALETA ($MODO), }opacidade $TERMINAL_OPACITY, perfil $uuid"
 }
 configure_terminal() {
-  step "Terminal: $TERM_CHOICE"
-  if [[ $TERM_CHOICE == ghostty ]]; then configure_ghostty; else configure_ptyxis; fi
-  # Ctrl+Alt+T e "Abrir no terminal" usam xdg-terminal-exec; este arquivo define a preferência
-  {
-    printf '# setup-ubuntu.sh: terminal padrão (xdg-terminal-exec), em ordem de preferência\n'
-    terminal_desktop
-    if [[ $TERM_CHOICE == ghostty ]]; then printf 'org.gnome.Ptyxis.desktop:new-window\n'; fi
-  } | write_managed "$CONFIG_HOME/ubuntu-xdg-terminals.list"
-  strv org.gnome.shell favorite-apps add "$(terminal_desktop)"
+  step "Terminal: Ptyxis"
+  # O Ptyxis já é o terminal do Ctrl+Alt+T no Ubuntu 26.04 (xdg-terminal-exec): nada a mudar ali
+  configure_ptyxis
+  strv org.gnome.shell favorite-apps add "$TERM_DESKTOP"
   local blur=""
   if [[ $TERMINAL_BLUR == 1 ]]; then blur=" com blur"; fi
-  APPLIED+=("Terminal $TERM_CHOICE: ${PALETA:+paleta $PALETA ($MODO), }fundo translúcido (${TERMINAL_OPACITY})$blur; padrão no Ctrl+Alt+T")
+  APPLIED+=("Terminal Ptyxis: ${PALETA:+paleta $PALETA ($MODO), }fundo translúcido (${TERMINAL_OPACITY})$blur; na dock")
 }
 
 # --- 11. Prompt do Bash ---
-starship_config() {  # prompt usuário@máquina:pasta (branch)$ com as cores da paleta
-  printf '# Gerado por setup-ubuntu.sh — prompt no formato do Ubuntu, paleta %s (modo %s):\n' "$PALETA" "$MODO"
-  cat <<'EOF'
-#   dev@zucchi:~/pasta$            fora de repositório
-#   dev@zucchi:~/projeto (main)$   dentro de um repositório git
-# Cores: as da paleta ou das opções PROMPT_*; o setup-ubuntu.sh regenera este arquivo
-"$schema" = "https://starship.rs/config-schema.json"
-add_newline = false
-EOF
-  printf 'palette = "%s"\n' "$PALETA"
-  cat <<'EOF'
-format = "$username$hostname$directory$git_branch$character"
-
-EOF
-  printf '[palettes.%s]\nsimbolo = "%s"  # PROMPT_COLOR\nusuario = "%s"  # PROMPT_USER_COLOR\npasta   = "%s"  # PROMPT_DIR_COLOR\nbranch  = "%s"  # PROMPT_BRANCH_COLOR\n' \
-    "$PALETA" "$PROMPT_COLOR" "$PROMPT_USER_COLOR" "$PROMPT_DIR_COLOR" "$PROMPT_BRANCH_COLOR"
-  cat <<'EOF'
-
-[username]
-show_always = true
-style_user = "bold usuario"
-style_root = "bold usuario"
-format = "[$user]($style)"
-
-[hostname]
-ssh_only = false
-ssh_symbol = ""
-style = "bold usuario"
-format = "[@$hostname]($style):"
-
-[directory]
-style = "bold pasta"
-format = "[$path]($style)"
-truncation_length = 0
-truncate_to_repo = false
-read_only = ""
-
-[git_branch]
-style = "branch"
-format = ' [\($branch\)]($style)'
-
-[character]
-format = "$symbol "
-success_symbol = '[\$](bold simbolo)'
-error_symbol = '[\$](bold simbolo)'
-vimcmd_symbol = '[\$](bold branch)'
-EOF
+prompt_color() {  # prompt_color '#rrggbb' [negrito]: cor de 24 bits entre \[ \], pronta para o PS1
+  printf '\\[\\e[%s38;2;%d;%d;%dm\\]' "${2:+1;}" "0x${1:1:2}" "0x${1:3:2}" "0x${1:5:2}"
 }
 retire_zsh() {
   # Versões anteriores trocavam o shell de login para o zsh e configuravam os dotfiles dele.
@@ -1262,11 +1266,17 @@ retire_zsh() {
   [[ -f $orig/login-shell ]] || return 0
   before=$(<"$orig/login-shell")
   if [[ $(login_shell) == */zsh && -n $before && $before != */zsh ]]; then
-    info "Voltando o shell de login para $before (o zsh foi definido por uma versão anterior do script; sudo)"
-    sudo chsh -s "$before" "$USER_NAME"
-    NEED_RELOGIN+=("o $(basename "$before") de volta como shell padrão")
-    ok "Shell padrão: $(basename "$before") (vale no próximo login)"
-    APPLIED+=("Shell de login de volta para $(basename "$before") (o script não usa mais o zsh)")
+    # O caminho vem de um arquivo da sua pasta pessoal e vai para um chsh com sudo: só um shell
+    # de /etc/shells passa (como root, o chsh aceitaria qualquer executável)
+    if ! valid_shell "$before"; then
+      warn "O shell do primeiro backup ($before) não está em /etc/shells; shell de login não alterado"
+    else
+      info "Voltando o shell de login para $before (o zsh foi definido por uma versão anterior do script; sudo)"
+      sudo chsh -s "$before" "$USER_NAME"
+      NEED_RELOGIN+=("o $(basename "$before") de volta como shell padrão")
+      ok "Shell padrão: $(basename "$before") (vale no próximo login)"
+      APPLIED+=("Shell de login de volta para $(basename "$before") (o script não usa mais o zsh)")
+    fi
   fi
   # Quem usa o zsh por escolha própria fica com os blocos (o script só não os atualiza mais)
   [[ $(login_shell) != */zsh ]] || return 0
@@ -1279,26 +1289,62 @@ retire_zsh() {
     restore_file "" block "$f" "${existed:-1}"
   done
 }
-bashrc_block() {  # o Starship só entra com uma paleta; sem ela o Bash fica com o prompt do Ubuntu
+bashrc_prompt() {  # prompt usuário@máquina:pasta (branch)$ nas cores da paleta, só com o Bash
+  local reset='\[\e[0m\]' ps1
+  printf '  # Prompt usuário@máquina:pasta (branch)$ da paleta %s (modo %s), sem programa externo.\n' "$PALETA" "$MODO"
+  cat <<'EOF'
+  # O branch sai do .git/HEAD lido pelo próprio Bash: nenhum comando roda dentro do repositório
+  # (nem o git), e o que vem do arquivo é limpo antes de ir para a tela, porque um repositório
+  # de terceiros pode gravar ali qualquer coisa. O PS1 só referencia a variável: o conteúdo dela
+  # não passa de novo pela expansão do prompt
+  __setup_ubuntu_branch() {
+    local d=$PWD head="" ref=""
+    __setup_ubuntu_git=""
+    while [[ -n $d ]]; do
+      if [[ -f $d/.git/HEAD ]]; then head=$d/.git/HEAD; break; fi
+      if [[ -f $d/.git ]]; then  # worktree ou submódulo: o .git é um arquivo "gitdir: CAMINHO"
+        IFS= read -r -n 4096 ref 2>/dev/null <"$d/.git" || :
+        ref=${ref#gitdir: }
+        [[ $ref == /* ]] || ref=$d/$ref
+        head=$ref/HEAD
+        break
+      fi
+      d=${d%/*}
+    done
+    [[ -n $head && -f $head ]] || return 0
+    ref=""
+    IFS= read -r -n 256 ref 2>/dev/null <"$head" || :
+    case $ref in
+      'ref: refs/heads/'*) ref=${ref#ref: refs/heads/} ;;
+      'ref: '*) ref=${ref#ref: } ;;
+      *) ref=${ref:0:7} ;;  # HEAD solto: o começo do hash, como o git mostra
+    esac
+    ref=${ref//[^[:print:]]/}
+    if [[ -n $ref ]]; then __setup_ubuntu_git=" (${ref:0:64})"; fi
+  }
+  if [[ " ${PROMPT_COMMAND[*]} " != *" __setup_ubuntu_branch "* ]]; then
+    PROMPT_COMMAND+=(__setup_ubuntu_branch)  # depois do que já estiver lá (o vte.sh, por exemplo)
+  fi
+EOF
+  # Título da janela como no Ubuntu (usuário@máquina: pasta), depois as cores das opções PROMPT_*
+  ps1='\[\e]0;\u@\h: \w\a\]'"$(prompt_color "$PROMPT_USER_COLOR" 1)"'\u@\h'"$reset"':'
+  ps1+="$(prompt_color "$PROMPT_DIR_COLOR" 1)"'\w'"$reset"
+  # shellcheck disable=SC2016  # o ${…} vai literal para o .bashrc e só se expande no prompt
+  ps1+="$(prompt_color "$PROMPT_BRANCH_COLOR")"'${__setup_ubuntu_git}'"$reset"
+  ps1+="$(prompt_color "$PROMPT_COLOR" 1)"'\$'"$reset"' '
+  printf "  PS1='%s'\n" "$ps1"
+}
+bashrc_block() {  # o prompt só muda com uma paleta; sem ela o Bash fica com o prompt do Ubuntu
   printf '# Gerado por setup-ubuntu.sh — personalize fora deste bloco.\n'
   if [[ -n $PALETA ]]; then
-    printf '# Mantenha-o no fim do arquivo: o Starship precisa ser o último a definir o prompt.\n'
+    printf '# Mantenha-o no fim do arquivo: ele precisa ser o último a definir o prompt.\n'
   fi
   cat <<'EOF'
 if [[ $- == *i* ]]; then
   bind 'set colored-stats on'              # lista de completions com as cores do ls
   bind 'set colored-completion-prefix on'  # destaca nas completions o trecho já digitado
 EOF
-  if [[ -n $PALETA ]]; then
-    cat <<'EOF'
-  if command -v starship >/dev/null; then
-    eval "$(starship init bash)"
-    # Título da janela como no prompt padrão do Ubuntu (usuário@máquina: pasta)
-    __setup_ubuntu_title() { printf '\e]0;%s@%s: %s\a' "$USER" "${HOSTNAME%%.*}" "${PWD/#"$HOME"/\~}"; }
-    starship_precmd_user_func=__setup_ubuntu_title
-  fi
-EOF
-  fi
+  if [[ -n $PALETA ]]; then bashrc_prompt; fi
   printf 'fi\n'
 }
 configure_shell() {
@@ -1306,20 +1352,12 @@ configure_shell() {
   retire_zsh
   bashrc_block | upsert_block "$HOME/.bashrc"
   if [[ -z $PALETA ]]; then
-    info "Sem paleta, o Starship não é configurado: o Bash fica com o prompt do Ubuntu"
+    info "Sem paleta: o Bash fica com o prompt do Ubuntu"
     APPLIED+=("Bash com completions coloridas (prompt do Ubuntu)")
     return 0
   fi
-
-  starship_config | write_managed "$CONFIG_HOME/starship.toml"
-
-  if command -v starship >/dev/null; then
-    ok "Prompt usuário@máquina:pasta (branch)\$ na paleta $PALETA (vale nos terminais novos)"
-    APPLIED+=("Bash com prompt usuário@máquina:pasta (branch)\$ na paleta $PALETA (Starship) e completions coloridas")
-  else
-    warn "starship não está instalado: o Bash fica com o prompt de sempre"
-    APPLIED+=("Bash com completions coloridas (sem Starship)")
-  fi
+  ok "Prompt usuário@máquina:pasta (branch)\$ na paleta $PALETA, só com o Bash (vale nos terminais novos)"
+  APPLIED+=("Bash com prompt usuário@máquina:pasta (branch)\$ na paleta $PALETA e completions coloridas")
 }
 
 # --- Resumo ---
@@ -1408,7 +1446,7 @@ restore() {
     done <"$b/files.tsv"
   done
 
-  for uuid in "${EXTENSIONS[@]}" "${RETIRED_EXTENSIONS[@]}" "$EXT_PEEK"; do
+  for uuid in "${EXTENSIONS[@]}" "${RETIRED_EXTENSIONS[@]}" "${LEGACY_EXTENSIONS[@]}" "$EXT_PEEK"; do
     if [[ -d $EXT_DIR/$uuid ]] && ! grep -qxF "$uuid" "$dir/extensions-before.txt"; then
       rm -rf -- "${EXT_DIR:?}/$uuid"
       ok "Extensão removida: $uuid"
@@ -1418,8 +1456,12 @@ restore() {
   old=$(<"$dir/login-shell")
   cur=$(login_shell)
   if [[ -n $old && $old != "$cur" ]]; then
-    info "Voltando o shell de login para $old (sudo)"
-    sudo chsh -s "$old" "$USER_NAME"
+    if valid_shell "$old"; then
+      info "Voltando o shell de login para $old (sudo)"
+      sudo chsh -s "$old" "$USER_NAME"
+    else
+      warn "O shell do backup ($old) não está em /etc/shells; shell de login não alterado"
+    fi
   fi
 
   local pkgs=()

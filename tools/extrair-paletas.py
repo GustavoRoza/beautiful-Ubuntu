@@ -790,7 +790,8 @@ td.num { text-align: right; }
 }
 """
 
-USOS = {"fundo": "fundo do terminal, véu dos menus e do vidro fosco", "superficie": "seleção no terminal",
+USOS = {"fundo": "fundo do terminal, véu dos menus e do vidro fosco",
+        "superficie": "seleção (sem uso hoje: o Ptyxis não tem cor de seleção na paleta)",
         "primaria": "$ e cursor; a do modo escuro escolhe o destaque e, nas paletas com cor, tinge o vidro",
         "secundaria": "usuário@máquina",
         "acento": "branch do git"}
@@ -929,14 +930,12 @@ def gerar_previa(paletas: list[Paleta]) -> str:
         '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
         '<title>Paletas do setup-ubuntu</title>\n'
         '<meta name="claude:viewport-fit-sides" content="cover">\n'
-        '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700'
-        '&family=JetBrains+Mono:wght@400;700&display=swap">\n'
         f"<style>{CSS}</style>\n"
         '<main class="pagina"><header class="topo"><h1>Paletas do setup-ubuntu</h1>'
         '<p class="lead">Uma paleta por wallpaper de <code>wlppr/</code> (ou por par '
         '<code>NOME_escuro</code>/<code>NOME_claro</code>, um para cada modo), tirada por k-means em OKLab; '
         'uma imagem sem cor vira a paleta neutra, em cinzas. '
-        'Com <code>./setup-ubuntu.sh --paleta NOME</code> ela vira o tema do terminal, o prompt do Starship, '
+        'Com <code>./setup-ubuntu.sh --paleta NOME</code> ela vira o tema do terminal, o prompt do Bash, '
         'o tom do vidro, a cor de destaque do GNOME e o papel de parede; <code>--escuro</code> e '
         '<code>--claro</code> escolhem a variante. Contraste mínimo sobre o fundo: '
         '4,5:1 para texto normal e 3:1 para o prompt em negrito.</p>'

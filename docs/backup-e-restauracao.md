@@ -5,7 +5,7 @@
 Cada execução cria uma pasta nova. Nada é apagado automaticamente.
 
 ```
-~/setup-ubuntu-backup/                 chmod 700 (o dump do dconf tem histórico e afins)
+~/setup-ubuntu-backup/                 chmod 700, criado com umask 077 (o dump do dconf tem histórico e afins)
 ├── original -> 20261128-153000        symlink para o PRIMEIRO backup já feito
 └── 20261128-153000/
     ├── LEIA-ME.txt                    como restaurar
@@ -52,13 +52,17 @@ Sem argumento, usa `~/setup-ubuntu-backup/original`, ou seja, o estado de antes 
 1. **Cadeia de backups:** pega o backup escolhido e todos os posteriores, em ordem. Para cada caminho do dconf e cada arquivo, vale o **primeiro** backup da cadeia que o registrou. Assim, algo que só foi tocado numa execução posterior (um caminho do dconf novo no script, o arquivo de outro terminal) volta ao estado de antes desse primeiro toque.
 2. **dconf:** para cada caminho, `dconf reset -f` e depois `dconf load` do dump salvo.
 3. **Arquivos:** aplica `files.tsv` como na tabela acima.
-4. **Extensões:** apaga as do script (`EXTENSIONS`, `RETIRED_EXTENSIONS`, `dock-peek`) que não estavam em `extensions-before.txt`.
-5. **Shell de login:** volta ao anterior com `sudo chsh`, se mudou.
-6. **Pacotes:** **não** são removidos. O script só imprime o `sudo apt remove …` dos que ele instalou, deixando de fora `python3-gi`, `dconf-cli` e `libglib2.0-bin`, que fazem parte da base do sistema.
+4. **Extensões:** apaga as do script (`EXTENSIONS`, `RETIRED_EXTENSIONS`, `LEGACY_EXTENSIONS`, `dock-peek`) que não estavam em `extensions-before.txt`.
+5. **Shell de login:** volta ao anterior com `sudo chsh`, se mudou e se o shell do backup estiver em `/etc/shells` (senão, avisa e não muda).
+6. **Pacotes:** **não** são removidos. O script só imprime o `sudo apt remove …` dos que ele instalou (inclusive os que versões anteriores instalavam, como `starship`, `ghostty` e `gnome-shell-extension-prefs`), deixando de fora `python3-gi`, `dconf-cli` e `libglib2.0-bin`, que fazem parte da base do sistema.
 
 No fim, peça logout/login para o Shell recarregar as extensões.
 
 O wallpaper copiado para `~/.local/share/backgrounds/` (os dois, na `neutro`) entra no `files.tsv` como qualquer arquivo gerado, então o `--restore` o apaga. O mesmo vale para a paleta lembrada (`~/.config/setup-ubuntu/paleta`): depois de restaurar o backup original, a próxima execução sem `--paleta` roda sem cores. Backups feitos antes de `/org/gnome/desktop/background/` entrar em `DCONF_PATHS` não têm essa seção; a cadeia de backups resolve isso, porque o primeiro backup posterior que a registrou guarda o papel de parede de antes da primeira mudança.
+
+## Pastas `remocao-<data-hora>`
+
+O [`remover-dependencias.sh`](../remover-dependencias.sh) salva em `~/setup-ubuntu-backup/remocao-<data-hora>/` o `/org/gnome/shell/` do dconf antes de mudar qualquer coisa (`shell.ini`, com um `LEIA-ME.txt`). Essas pastas não têm `files.tsv`, então o `--restore` as ignora. Ver [seguranca.md](seguranca.md#computadores-que-rodaram-uma-versão-antiga).
 
 ## Limitações conhecidas
 

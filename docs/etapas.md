@@ -19,7 +19,7 @@ Cada wallpaper de `wlppr/` tem uma paleta, calculada por [`tools/extrair-paletas
 | Papel | Onde aparece |
 |---|---|
 | fundo | fundo do terminal, véu dos menus e véu de 10% do vidro fosco |
-| superfície | seleção no terminal |
+| superfície | só na amostra do `--listar-paletas` (era a seleção no Ghostty; o Ptyxis não tem cor de seleção na paleta) |
 | primária | `$` do prompt e cursor. A primária da variante escura também dá, nos dois modos, o tom do vidro da barra de cima, da dock e das pastas (`GLASS_TINT`; na `neutro`, grafite no escuro e branco no claro) e, pela matiz, a cor de destaque do GNOME |
 | secundária | `usuário@máquina` |
 | acento | branch do git |
@@ -35,29 +35,26 @@ A `neutro` sai de wallpapers sem cor, e os papéis vêm da luminosidade, todos e
 - está rodando como root;
 - não há sessão D-Bus ou a sessão não é GNOME;
 - falta algum destes comandos: `gnome-shell gsettings apt-get apt-cache dpkg-query getent fc-list`;
-- alguma opção é inválida (`TERMINAL_APP`, `ACCENT`, `DOCK_PEEK_MS`, `GLASS_BLUR`, `GLASS_TINT` e, com paleta, `PROMPT_*`).
+- alguma opção tem um valor inválido (todas são conferidas; ver [configuracao.md](configuracao.md#validação)).
 
 Antes dele, ainda em `main`, o script para se a paleta pedida não existe (e lista as disponíveis) ou se `--escuro` e `--claro`, ou `--paleta` e `--sem-paleta`, vieram juntos. Nada foi alterado até aí.
 
-**Só avisa e continua** se a distro não for Ubuntu, a versão não for 26.04, a sessão não for Wayland, os nomes antigos `CYAN*` forem usados, a paleta lembrada não existir mais ou, havendo um destaque a aplicar, o GNOME for anterior ao 47 (sem `accent-color` nativo).
+**Só avisa e continua** se a distro não for Ubuntu, a versão não for 26.04, a sessão não for Wayland, os nomes antigos `CYAN*` forem usados, `TERMINAL_APP` ou `CLIPBOARD_KEY` vierem no ambiente (não existem mais), a paleta lembrada não existir mais ou, havendo um destaque a aplicar, o GNOME for anterior ao 47 (sem `accent-color` nativo). Também avisa se uma versão anterior do script deixou instalado algo que saiu por segurança (Clipboard Indicator, app Extensões, Starship, Ghostty) e aponta o `remover-dependencias.sh` (ver [seguranca.md](seguranca.md)).
 
 Também lê a paleta lembrada, se não veio `--paleta` nem `--sem-paleta` (`recall_palette`, que define `PALETA_ORIGEM`), define o modo (`MODO`: o de `--escuro`/`--claro` ou, sem eles, o atual do sistema), resolve as cores da paleta (`resolve_colors`: ela preenche só as opções que vieram vazias do ambiente, e o `ACCENT` só com `--paleta`), lê a versão do GNOME Shell (`SHELL_VERSION`, `SHELL_MAJOR`) e guarda o estado anterior para o backup: shell de login, pacotes já instalados e extensões presentes em `~/.local/share/gnome-shell/extensions`.
 
 ## 2. Pacotes do sistema — `install_packages`
 
-Instala só o que falta, e só aí chama o `sudo`. Habilita o componente `universe` se ele não estiver ativo.
+Instala só o que falta, e só aí chama o `sudo`, com `--no-install-recommends`. Habilita o componente `universe` se ele não estiver ativo e faltar uma das fontes (as únicas que vêm dele).
 
 | Pacote | Para quê |
 |---|---|
-| `starship` | prompt; só com paleta (pedida ou lembrada) |
-| `fonts-inter`, `fonts-hack` | fontes da interface e monoespaçada |
-| `gnome-shell-extension-prefs` | app Extensões; com ele o Shell atualiza as extensões sozinho |
+| `fonts-inter`, `fonts-hack` | fontes da interface e monoespaçada (universe) |
 | `python3-gi` | trechos em Python (Gio) embutidos no script |
 | `dconf-cli` | backup e restauração |
 | `libglib2.0-bin` | `gsettings` e `glib-compile-schemas` (já vem no desktop, e o `preflight` exige o `gsettings`; está na lista por garantia) |
-| `ghostty` | terminal (universe); não é instalado com `TERMINAL_APP=ptyxis` |
 
-Pacotes que não estão disponíveis geram um aviso e ficam de fora. Se nenhum for encontrado (fora o Ghostty), o script para, porque o APT provavelmente está com problema. No fim da etapa ele define `TERM_CHOICE`: `ghostty` se o comando existir e `TERMINAL_APP` não for `ptyxis`; caso contrário, `ptyxis`.
+Pacotes que não estão disponíveis geram um aviso e ficam de fora. Se nenhum for encontrado, o script para, porque o APT provavelmente está com problema. O Starship, o Ghostty e o app Extensões (`gnome-shell-extension-prefs`) saíram da lista por segurança (ver [seguranca.md](seguranca.md)).
 
 ## 3. Backup — `make_backup`
 
@@ -115,40 +112,32 @@ Schema `org.gnome.shell.extensions.dash-to-dock`. A etapa é pulada se ele não 
 
 ## 8. Extensões — `install_extensions`
 
-Remove extensões aposentadas, baixa Blur my Shell e Clipboard Indicator do extensions.gnome.org, gera a extensão local `dock-peek@setup-ubuntu` e ativa todas. Ver [extensoes.md](extensoes.md).
+Remove extensões aposentadas, instala o Blur my Shell do extensions.gnome.org na **versão fixada** (SHA-256 conferido, fora da tela de bloqueio; reinstala se a instalada for outra e descarta uma atualização que o Shell tenha deixado pendente), gera a extensão local `dock-peek@setup-ubuntu` e ativa as duas. Avisa se o app Extensões ou o Extension Manager estiverem instalados, porque com eles o Shell troca a versão fixada pela mais nova. Ver [extensoes.md](extensoes.md).
 
 ## 9. Configuração das extensões — `configure_extensions`
 
-Configura o Blur my Shell (pipelines de vidro e onde cada um é aplicado) e o Clipboard Indicator, mas só os que tiverem schemas compilados disponíveis. Ver [extensoes.md](extensoes.md).
+Configura o Blur my Shell (pipelines de vidro e onde cada um é aplicado), se os schemas compilados dele estiverem disponíveis. O componente da tela de bloqueio fica desligado. Ver [extensoes.md](extensoes.md).
 
 ## 10. Terminal — `configure_terminal`
 
-Só o terminal escolhido (`TERM_CHOICE`) é configurado. Com paleta (pedida ou lembrada), ele recebe a variante do modo (`MODO`): fundo, texto, cursor (primária), as 16 cores ANSI e, no Ghostty, a seleção (superfície, com o texto por cima). Sem paleta, fica com as cores do próprio terminal e só ganha fonte, fundo translúcido e blur. Com paleta, o terminal fica no modo do script: se o modo for trocado depois pelo GNOME, ele não acompanha até a próxima execução (veja [decisoes.md](decisoes.md)).
+O terminal é o Ptyxis, o padrão do Ubuntu 26.04 (e do Ctrl+Alt+T, pelo `xdg-terminal-exec`). Com paleta (pedida ou lembrada), ele recebe a variante do modo (`MODO`): fundo, texto, cursor (primária) e as 16 cores ANSI. Sem paleta, fica com as cores dele e só ganha fonte, fundo translúcido e blur. Com paleta, o terminal fica no modo do script: se o modo for trocado depois pelo GNOME, ele não acompanha até a próxima execução (veja [decisoes.md](decisoes.md)).
 
-**Ghostty** (arquivos gerados por inteiro):
-- `~/.config/ghostty/themes/setup-<paleta>`: tema (só com paleta);
-- `~/.config/ghostty/config.ghostty`: `theme` (só com paleta), `font-family`, `background-opacity`, e o atalho `ctrl+shift+insert=paste_from_clipboard` (é a tecla que o Clipboard Indicator envia para colar num terminal).
-
-**Ptyxis**:
 - `~/.local/share/org.gnome.Ptyxis/palettes/setup-<paleta>.palette` (só com paleta);
 - `org.gnome.Ptyxis`: `use-system-font true`; com paleta, `interface-style` `'dark'` ou `'light'` (sem paleta ele não é preso a um modo). Se o Ptyxis nunca foi aberto, cria o perfil padrão; nele grava `opacity $TERMINAL_OPACITY` e, com paleta, `palette 'setup-<paleta>'`;
-- com `--sem-paleta`: `interface-style` volta ao padrão (seguir o sistema) e a `palette` do perfil também, se for uma `setup-*` (uma paleta escolhida por você fica).
-
-**Os dois**:
-- `~/.config/ubuntu-xdg-terminals.list`: terminal padrão do `xdg-terminal-exec` (Ctrl+Alt+T e "Abrir no terminal"). Com Ghostty, o Ptyxis entra como segunda opção;
-- o terminal é adicionado aos favoritos da dock (`org.gnome.shell favorite-apps`).
+- com `--sem-paleta`: `interface-style` volta ao padrão (seguir o sistema) e a `palette` do perfil também, se for uma `setup-*` (uma paleta escolhida por você fica);
+- o Ptyxis é adicionado aos favoritos da dock (`org.gnome.shell favorite-apps`).
 
 ## 11. Prompt do Bash — `configure_shell`
 
 O shell de login **não é alterado**: continua o Bash de sempre, só que com outro visual.
 
-O `~/.bashrc` recebe um **bloco gerenciado** entre `# >>> setup-ubuntu >>>` e `# <<< setup-ubuntu <<<`, e o resto do arquivo fica como estava. O bloco só age em shells interativos e:
+O `~/.bashrc` recebe um **bloco gerenciado** entre `# >>> setup-ubuntu >>>` e `# <<< setup-ubuntu <<<`, e o resto do arquivo fica como estava (inclusive a permissão dele). O bloco só age em shells interativos e:
 - liga as completions coloridas do readline: `colored-stats` usa as cores do `ls` e `colored-completion-prefix` destaca o trecho já digitado;
-- **só com paleta** (pedida ou lembrada), inicia o Starship (se estiver instalado) e mantém o título da janela como no prompt padrão do Ubuntu (`usuário@máquina: pasta`), que o Starship sozinho não define (`starship_precmd_user_func`).
+- **só com paleta** (pedida ou lembrada), define o prompt `usuário@máquina:~/pasta (branch)$` no formato do Ubuntu, sem ícones e **só com o Bash**: um `PS1` com as cores `PROMPT_USER_COLOR` (secundária), `PROMPT_DIR_COLOR` (pasta), `PROMPT_BRANCH_COLOR` (acento) e `PROMPT_COLOR` (primária, no `$`), tiradas da variante do modo, e o título da janela como no Ubuntu (`usuário@máquina: pasta`).
 
-Sem paleta, o Bash fica com o prompt do Ubuntu. Como a paleta fica lembrada, uma execução sem `--paleta` mantém o Starship; só o `--sem-paleta` o tira do bloco (o `starship.toml` fica, sem uso).
+O branch vem da função `__setup_ubuntu_branch`, que o bloco acrescenta ao `PROMPT_COMMAND` (depois do que já estiver lá, como o do `vte.sh`). Ela lê o `.git/HEAD` subindo as pastas, segue o arquivo `.git` de worktrees e submódulos, não roda o `git` nem nada dentro do repositório e limpa o nome antes de mostrá-lo. Detalhes em [seguranca.md](seguranca.md#starship).
 
-Com paleta, o `~/.config/starship.toml` é gerado por inteiro. O prompt segue o formato do Ubuntu, sem ícones: `usuário@máquina:~/pasta (branch)$`, com as cores `PROMPT_USER_COLOR` (secundária), `PROMPT_DIR_COLOR` (pasta), `PROMPT_BRANCH_COLOR` (acento) e `PROMPT_COLOR` (primária, no `$`), tiradas da variante do modo. Ele vale nos terminais abertos depois da execução, sem precisar de logout.
+Sem paleta, o Bash fica com o prompt do Ubuntu. Como a paleta fica lembrada, uma execução sem `--paleta` mantém o prompt colorido; só o `--sem-paleta` o tira do bloco. O prompt vale nos terminais abertos depois da execução, sem precisar de logout.
 
 **Migração de versões anteriores** (`retire_zsh`): as versões antigas trocavam o shell de login para o zsh. Se o shell atual é o zsh e o do primeiro backup não era, o script volta para o shell do backup (`sudo chsh`). Ele também tira os blocos do setup-ubuntu de `~/.zshenv`, `~/.zprofile` e `~/.zshrc`, e apaga os arquivos que não existiam antes e ficaram vazios. Se o zsh já era o shell antes do script, nada disso é feito. Os pacotes do zsh não são desinstalados.
 

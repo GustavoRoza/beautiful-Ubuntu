@@ -6,17 +6,18 @@ Um script que deixa o **Ubuntu 26.04 LTS (GNOME 50, Wayland)** mais bonito e agr
 
 - **Paletas dos wallpapers:** com `--paleta`, as cores de um dos wallpapers de `wlppr/` viram o destaque do GNOME, o tema Yaru, o terminal, o prompt e o tom do vidro, e o próprio wallpaper vira o papel de parede. A `neutro`, em preto e branco, tem um wallpaper para cada modo, e o GNOME troca entre eles sozinho.
 - **Aparência:** fontes Inter (interface) e Hack (monoespaçada). Sem paleta, as cores do sistema ficam como estão.
-- **Efeito de vidro:** "Liquid Glass" na barra de cima, na dock, nos menus e nas notificações; vidro fosco na visão geral, na tela de bloqueio e atrás do terminal (via Blur my Shell).
+- **Efeito de vidro:** "Liquid Glass" na barra de cima, na dock, nos menus e nas notificações; vidro fosco na visão geral e atrás do terminal (via Blur my Shell).
 - **Dock:** embaixo, centralizada, com auto-ocultar inteligente, mostra só os apps da área de trabalho atual, troca de área com a rolagem do mouse e aparece por um instante quando você troca de área.
-- **Uso diário:** Alt+Tab só da área atual, histórico da área de transferência em Super+V, luz noturna automática do pôr ao nascer do sol.
-- **Terminal:** Ghostty (ou Ptyxis) translúcido; com paleta, o tema dela e o prompt Starship no mesmo tom. O Bash de sempre, com completions coloridas.
+- **Uso diário:** Alt+Tab só da área atual, luz noturna automática do pôr ao nascer do sol.
+- **Terminal:** Ptyxis translúcido; com paleta, o tema dela e o prompt no mesmo tom. O Bash de sempre, com completions coloridas, e o prompt feito só por ele.
+- **Poucas dependências, nenhuma que mude sozinha:** pacotes só do APT oficial e uma única extensão de terceiros (o Blur my Shell), numa versão fixa conferida por SHA-256. Detalhes em [`docs/seguranca.md`](docs/seguranca.md).
 - **Pode rodar de novo sem medo:** o script é idempotente, faz backup antes de mudar qualquer coisa e desfaz tudo com `--restore`.
 
 ## Antes de começar
 
 - Ubuntu 26.04 LTS com GNOME 50 na sessão Wayland. Em outras versões o script avisa e tenta seguir mesmo assim.
 - Rode como **usuário comum** (sem `sudo` na frente), num terminal aberto **dentro da sessão gráfica**. O script pede a senha do `sudo` sozinho quando precisa instalar pacotes e, para quem usou uma versão antiga que trocava o shell para o zsh, para voltar ao Bash.
-- Internet, para baixar os pacotes do APT e as extensões do extensions.gnome.org.
+- Internet, para baixar os pacotes do APT e o Blur my Shell do extensions.gnome.org.
 
 ## Instalação
 
@@ -38,7 +39,7 @@ Use o script sempre de dentro dessa pasta: ele pega os wallpapers das paletas em
 
 ## Todas as formas de usar
 
-Toda execução aplica a personalização inteira (fontes, vidro, dock, Alt+Tab, área de transferência, luz noturna e terminal). Os parâmetros só decidem duas coisas: as **cores** (a paleta) e o **modo** (claro ou escuro). A ordem dos parâmetros não importa.
+Toda execução aplica a personalização inteira (fontes, vidro, dock, Alt+Tab, luz noturna e terminal). Os parâmetros só decidem duas coisas: as **cores** (a paleta) e o **modo** (claro ou escuro). A ordem dos parâmetros não importa.
 
 ```bash
 # ── Ajuda e consulta: só mostram informação, não mudam nada ──────────────────────
@@ -80,7 +81,6 @@ Toda execução aplica a personalização inteira (fontes, vidro, dock, Alt+Tab,
 # ── Ajustes finos por variável de ambiente (antes do comando; valem só nesta execução)
 ACCENT=purple ./setup-ubuntu.sh                          # só a cor de destaque, sem paleta
 ACCENT=pink ./setup-ubuntu.sh --paleta azul              # paleta azul com destaque rosa (a variável vence)
-TERMINAL_APP=ptyxis ./setup-ubuntu.sh --paleta ciano     # Ptyxis no lugar do Ghostty
 TERMINAL_OPACITY=0.95 ./setup-ubuntu.sh                  # terminal menos transparente
 UI_FONT="Inter 12" MONO_FONT="Hack 12" ./setup-ubuntu.sh # fontes maiores
 DOCK_ICON_SIZE=36 ./setup-ubuntu.sh                      # ícones da dock menores
@@ -89,7 +89,7 @@ GLASS_BLUR=48 ./setup-ubuntu.sh                          # vidro bem fosco (0 = 
 GLASS_TINT=#06b6d4 ./setup-ubuntu.sh                     # tom do vidro escolhido à mão
 NIGHT_LIGHT_TEMP=2700 ./setup-ubuntu.sh                  # luz noturna mais alaranjada
 PROMPT_USER_COLOR=#2563eb ./setup-ubuntu.sh --paleta azul  # uma cor do prompt à mão (só com paleta)
-TERMINAL_APP=ptyxis DOCK_ICON_SIZE=48 ./setup-ubuntu.sh --paleta vermelho --claro  # tudo junto
+GLASS_BLUR=20 DOCK_ICON_SIZE=48 ./setup-ubuntu.sh --paleta vermelho --claro  # tudo junto
 
 # ── Desfazer ─────────────────────────────────────────────────────────────────────
 ./setup-ubuntu.sh --restore                  # volta ao estado de antes da primeira execução
@@ -140,9 +140,21 @@ A lista completa de variáveis, com padrões e valores aceitos, está em [`docs/
 ## Depois de rodar
 
 - **Valem na hora:** modo, destaque, papel de parede, fontes, luz noturna, dock, Alt+Tab e as configurações do terminal. O prompt novo aparece nos terminais abertos depois.
-- **Pedem logout/login:** as extensões instaladas pela primeira vez (vidro, histórico da área de transferência e o aviso da dock ao trocar de área). No Wayland o GNOME Shell não pode ser reiniciado, então saia da sessão e entre de novo.
+- **Pedem logout/login:** as extensões instaladas pela primeira vez (o vidro e o aviso da dock ao trocar de área). No Wayland o GNOME Shell não pode ser reiniciado, então saia da sessão e entre de novo.
 - **Trocou o modo pelo app Configurações?** As cores do terminal, do prompt e do vidro são calculadas para um modo e não acompanham a troca sozinhas. Rode `./setup-ubuntu.sh` de novo (ou já troque o modo com `--claro`/`--escuro`). Com a `neutro`, o papel de parede é o único que acompanha a troca, porque quem o escolhe é o GNOME.
 - No fim, o script mostra um resumo do que aplicou e do que ainda depende do logout/login.
+
+## Já rodou uma versão antiga?
+
+Até 2026-11-30 o script também instalava o Clipboard Indicator (histórico da área de transferência em Super+V), o app Extensões, o Starship e o Ghostty. Eles saíram por segurança ([`docs/seguranca.md`](docs/seguranca.md) explica por quê). O `setup-ubuntu.sh` avisa se eles ainda estão aí, e este script os remove, só os que o setup instalou:
+
+```bash
+./remover-dependencias.sh --simular          # mostra o que encontrou, sem mudar nada
+./remover-dependencias.sh                    # mostra, pede confirmação e remove
+./setup-ubuntu.sh --paleta azul              # depois: vidro na versão fixa e o prompt só com o Bash
+```
+
+O histórico da área de transferência que o Clipboard Indicator gravava em texto puro só é apagado com uma confirmação à parte (ou com `--apagar-historico`). Se você copiou senhas com ele ativo, considere trocá-las.
 
 ## Backup e restauração
 
