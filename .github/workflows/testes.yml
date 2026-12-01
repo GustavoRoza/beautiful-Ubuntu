@@ -1,0 +1,95 @@
+# Testes do setup-ubuntu.sh e do remover-dependencias.sh (tests/executar.sh; ver docs/testes.md).
+#
+# Rodam em todo push na deploy (cada merge), em todo pull request para a deploy ou para a main e
+# quando pedidos à mão (Actions › Testes › Run workflow). Tudo roda num container do Ubuntu 26.04,
+# o sistema para o qual o script foi feito, com pacotes só do APT do Ubuntu, como o próprio script.
+name: Testes
+
+on:
+  push:
+    branches: [deploy]
+  pull_request:
+    branches: [deploy, main]
+  workflow_dispatch:
+
+# Só leitura: os testes não publicam nada nem usam segredos
+permissions:
+  contents: read
+
+# Um push novo cancela a rodada anterior do mesmo branch ou PR
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # A main só recebe a deploy deste repositório (um fork com uma branch chamada "deploy" não
+  # conta). A proteção da main exige esta verificação; nos PRs para a deploy ela é pulada
+  origem:
+    name: PR para a main vem da deploy
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Conferir a branch de origem
+        # Por variável de ambiente, nunca com a expressão escrita dentro do script: o nome da branch
+        # vem de quem abriu o PR e, interpolado, poderia virar código
+        env:
+          ORIGEM: ${{ github.event.pull_request.head.ref }}
+          REPO_ORIGEM: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$ORIGEM" != deploy ] || [ "$REPO_ORIGEM" != "$REPO" ]; then
+            echo "::error title=Origem do PR::A main só recebe a deploy de $REPO (este PR vem de $REPO_ORIGEM:$ORIGEM). Abra o PR para a deploy; ver README, Como contribuir."
+            exit 1
+          fi
+          echo "PR vindo de $REPO_ORIGEM:$ORIGEM"
+
+  rapidos:
+    name: Estáticos, paletas e unidade
+    runs-on: ubuntu-24.04
+    container: ubuntu:26.04
+    timeout-minutes: 15
+    steps:
+      - name: Pacotes de teste (APT do Ubuntu 26.04)
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+            ca-certificates git shellcheck python3 python3-pil
+
+      # Fixada pelo SHA do commit, como o Blur my Shell no script: uma tag pode ser movida
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Testes estáticos, das paletas e de unidade
+        # Como usuário comum: o setup-ubuntu.sh se recusa a rodar como root
+        run: |
+          useradd -m -s /bin/bash testes
+          chown -R testes: "$GITHUB_WORKSPACE"
+          runuser -u testes -- env GITHUB_ACTIONS=true tests/executar.sh estatico paletas unidade
+
+  integracao:
+    name: Integração (o script inteiro num GNOME 50)
+    runs-on: ubuntu-24.04
+    container: ubuntu:26.04
+    timeout-minutes: 30
+    steps:
+      - name: GNOME e pacotes de teste (APT do Ubuntu 26.04)
+        # Sem sessão gráfica: o gnome-shell, a Ubuntu Dock e o Ptyxis entram pelos schemas e pelo
+        # "gnome-shell --version"; o dconf grava num D-Bus privado de cada teste
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+            ca-certificates git python3 python3-gi dbus-daemon dconf-cli dconf-gsettings-backend \
+            libglib2.0-bin gsettings-desktop-schemas fontconfig fonts-inter fonts-hack \
+            gnome-shell gnome-shell-ubuntu-extensions ptyxis
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Testes de integração
+        run: |
+          useradd -m -s /bin/bash testes
+          chown -R testes: "$GITHUB_WORKSPACE"
+          runuser -u testes -- env GITHUB_ACTIONS=true tests/executar.sh integracao

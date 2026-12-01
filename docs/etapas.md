@@ -35,7 +35,7 @@ A `neutro` sai de wallpapers sem cor, e os papéis vêm da luminosidade, todos e
 - está rodando como root;
 - não há sessão D-Bus ou a sessão não é GNOME;
 - falta algum destes comandos: `gnome-shell gsettings apt-get apt-cache dpkg-query getent fc-list`;
-- alguma opção tem um valor inválido (todas são conferidas; ver [configuracao.md](configuracao.md#validação)).
+- alguma opção tem um valor inválido (todas são conferidas, a maioria em `validate_options`; ver [configuracao.md](configuracao.md#validação)).
 
 Antes dele, ainda em `main`, o script para se a paleta pedida não existe (e lista as disponíveis) ou se `--escuro` e `--claro`, ou `--paleta` e `--sem-paleta`, vieram juntos. Nada foi alterado até aí.
 
