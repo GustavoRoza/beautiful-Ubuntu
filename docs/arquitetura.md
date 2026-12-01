@@ -55,6 +55,7 @@
 | `updater_apps` | lista os apps instalados que fazem o Shell atualizar extensões sozinho (`UPDATER_APPS`) |
 | `legacy_leftovers` | avisa do que versões anteriores instalaram e saiu por segurança (`LEGACY_EXTENSIONS`, `LEGACY_PACKAGES`) |
 | `install_blur` | instala ou reinstala o Blur my Shell na versão fixada (via `ego_install`) |
+| `validate_options` | confere as opções que não dependem da paleta; um valor inválido para o script antes de qualquer mudança |
 | `prompt_color`, `bashrc_prompt` | as cores 24 bits do PS1 e a parte do bloco do `~/.bashrc` que define o prompt |
 | `current_mode` | `escuro` só com `color-scheme 'prefer-dark'`, como o app Configurações |
 | `recall_palette`, `remember_palette` | leem e gravam a paleta lembrada (`~/.config/setup-ubuntu/paleta`) |
@@ -100,13 +101,14 @@ Três trechos em Python embutidos (heredoc `<<'PY'`, rodados com `"$SETUP_PYTHON
 4. Confira se o caminho do schema está em `DCONF_PATHS`; se não estiver, acrescente.
 5. Para arquivos, use `write_managed` (o arquivo é todo do script) ou `upsert_block` (o arquivo é do usuário).
 6. Pacotes novos vão em `PACKAGES`, só do APT oficial. Uma extensão da loja nova entra só com `version_tag` e SHA-256 fixos, como o Blur my Shell, e passa pela análise de [seguranca.md](seguranca.md). Para aposentar uma, mova-a para `RETIRED_EXTENSIONS` (o script a remove) ou `LEGACY_EXTENSIONS` (o script avisa e o `remover-dependencias.sh` a remove).
-7. Opções novas: declare em `Opções`, valide no `preflight` e documente em [configuracao.md](configuracao.md).
+7. Opções novas: declare em `Opções`, valide em `validate_options` (com casos em `teste_validacao_das_opcoes`) e documente em [configuracao.md](configuracao.md).
 8. Registre o resultado com `APPLIED+=(…)`, e com `NEED_RELOGIN+=(…)` se depender de logout.
-9. Atualize [etapas.md](etapas.md), [roadmap.md](roadmap.md) e, se houver uma escolha não óbvia, [decisoes.md](decisoes.md).
+9. Escreva um teste em `tests/` para o que a etapa faz (e confira que ele falha sem ela; ver [testes.md](testes.md#escrevendo-um-teste)).
+10. Atualize [etapas.md](etapas.md), [roadmap.md](roadmap.md) e, se houver uma escolha não óbvia, [decisoes.md](decisoes.md).
 
 ## Como testar
 
-- `bash -n` (sintaxe) e `shellcheck -s bash -S style` (`sudo apt install shellcheck`) no `setup-ubuntu.sh` e no `remover-dependencias.sh`.
+- **`tests/executar.sh`**: os testes automáticos (estáticos, paletas, unidade e integração), que também rodam no GitHub a cada merge na `deploy`. Não tocam a sua sessão. Ver [testes.md](testes.md).
 - O ideal é rodar numa **VM com Ubuntu 26.04**: o script altera a sessão de verdade e usa `sudo` (pacotes e, para quem usou uma versão antiga, a volta do shell de login).
 - Rode **duas vezes**. Na segunda, os arquivos devem aparecer como "(sem mudanças)" e nenhum aviso novo deve surgir.
 - Teste `--restore` e confira se dconf, dotfiles, extensões e shell voltaram ao que eram.

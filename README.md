@@ -27,7 +27,7 @@ git clone https://github.com/GustavoRoza/beautiful-Ubuntu.git
 cd beautiful-Ubuntu
 ```
 
-Use o script sempre de dentro dessa pasta: ele pega os wallpapers das paletas em `wlppr/`, ao lado dele. Para atualizar, rode `git pull` e o script de novo.
+Use o script sempre de dentro dessa pasta: ele pega os wallpapers das paletas em `wlppr/`, ao lado dele. Para atualizar, rode `git pull` e o script de novo. O clone traz a `main`, a versão estável: as mudanças só chegam a ela depois de testadas na `deploy` (ver [Como contribuir](#como-contribuir)).
 
 ## Começo rápido
 
@@ -164,4 +164,33 @@ Atenção: o restore troca seções inteiras das configurações do GNOME, entã
 
 ## Documentação
 
-Os detalhes ficam em [`docs/`](docs/README.md): cada etapa, todas as opções, backup e restauração, a arquitetura do script, as decisões tomadas e o roadmap.
+Os detalhes ficam em [`docs/`](docs/README.md): cada etapa, todas as opções, backup e restauração, a arquitetura do script, a segurança, os testes, as decisões tomadas e o roadmap.
+
+## Como contribuir
+
+O repositório é público e contribuições são bem-vindas: correções, paletas novas, ideias do [roadmap](docs/roadmap.md). Toda mudança passa por duas branches:
+
+| Branch | Papel |
+|---|---|
+| `deploy` | onde as mudanças entram e são testadas. Recebe os pull requests |
+| `main` | a versão estável, a que o `git clone` traz. Só recebe a `deploy`, depois de os testes passarem |
+
+O caminho de uma mudança:
+
+1. **Parta da `deploy`**, num fork se você não tem acesso de escrita ao repositório:
+   ```bash
+   git fetch origin
+   git switch -c minha-mudanca origin/deploy
+   ```
+2. **Faça a mudança com a documentação junto**, em português do Brasil. O que mudar no comportamento vai para [`docs/`](docs/README.md) e, se mudar o uso, para este README. As regras do código estão em [`docs/arquitetura.md`](docs/arquitetura.md) e [`docs/seguranca.md`](docs/seguranca.md). As principais: nada de dependência que se atualize sozinha (pacotes só do APT oficial; extensão da loja só com versão e SHA-256 fixos), nada de PPA nem `curl | sh`, e o script nunca roda como root.
+3. **Rode os testes** (ver [`docs/testes.md`](docs/testes.md)). Eles usam um HOME falso e um D-Bus só deles, então não mexem na sua sessão:
+   ```bash
+   tests/executar.sh                  # o grupo integracao precisa do GNOME; sem ele, é pulado
+   ```
+   Uma mudança de comportamento vem com um teste que falharia sem ela.
+4. **Abra o pull request para a `deploy`**, nunca para a `main`. Diga o que mudou e como você testou (e se testou numa VM com Ubuntu 26.04: o script muda o desktop de verdade). Os testes rodam no GitHub, e o PR só entra com eles passando.
+5. **O merge na `deploy`** dispara os testes de novo, agora com tudo o que já entrou junto.
+6. **A `deploy` vai para a `main`** por um pull request da `deploy` para a `main`, aberto por quem mantém o projeto quando a `deploy` está verde e as mudanças visuais foram vistas numa VM. As duas branches são protegidas no GitHub: só aceitam pull request com os testes passando, e a `main` recusa um PR que não venha da `deploy`. O merge é um *merge commit* (sem squash nem rebase), e em seguida a `deploy` é avançada até a `main`, para as duas seguirem com o mesmo histórico:
+   ```bash
+   git fetch origin && git switch deploy && git merge --ff-only origin/main && git push origin deploy
+   ```
