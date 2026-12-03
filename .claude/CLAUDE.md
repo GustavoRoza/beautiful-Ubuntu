@@ -53,7 +53,7 @@ O repositório é público e recebe contribuições. O fluxo, descrito para pess
 
 ## Testes
 
-- **`tests/executar.sh`** roda tudo (36 testes, ~30 s nesta máquina); antes de um PR, rode pelo menos `estatico paletas unidade`. Os testes nunca tocam a sessão do usuário: HOME falso, D-Bus privado (`com_dbus`), D-Bus da sessão desligado pelo executor, e a integração só roda o `setup-ubuntu.sh` com todos os `PACKAGES` já instalados (senão ele pediria `sudo`). Por isso podem rodar aqui, ao contrário do script.
+- **`tests/executar.sh`** roda tudo (37 testes, ~30 s nesta máquina); antes de um PR, rode pelo menos `estatico paletas unidade`. Os testes nunca tocam a sessão do usuário: HOME falso, D-Bus privado (`com_dbus`), D-Bus da sessão desligado pelo executor, e a integração só roda o `setup-ubuntu.sh` com todos os `PACKAGES` já instalados (senão ele pediria `sudo`). Por isso podem rodar aqui, ao contrário do script.
 - Comportamento novo ou corrigido vem com um teste. **Confira que o teste falha sem a mudança**: numa cópia do repositório, introduza o defeito e rode o grupo (os testes atuais pegaram 32 de 32 defeitos assim). Para um Bash interativo, use `timeout -s KILL` (ele ignora o SIGTERM).
 - `bash -n` e `shellcheck -s bash -S style` nos dois scripts e em `tests/*.sh` (shellcheck 0.9.0 instalado em 2026-11-28; o CI usa o do Ubuntu 26.04, que é mais novo).
 - A máquina de desenvolvimento é Zorin OS 18.1 com GNOME 46, não Ubuntu 26.04: chaves como `accent-color` não existem nela. Ela tem o app Extensões instalado (o aviso de atualização automática aparece nela) e não tem o Ptyxis.

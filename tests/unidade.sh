@@ -226,3 +226,32 @@ teste_linha_de_comando_invalida_para_antes_de_mudar_algo() {
     igual "" "$(ls -A "$HOME")" "$args não devia criar nada no HOME"
   done
 }
+
+# --- Restauração ---
+
+teste_restore_ignora_as_pastas_remocao() {
+  novo_home
+  local bk=$HOME/setup-ubuntu-backup b paleta=$HOME/.config/setup-ubuntu/paleta args saida rc
+  b=$bk/20261128-132343
+  # Um backup mínimo: nenhuma seção do dconf (o restore não chama o dconf) e um arquivo criado pelo script
+  mkdir -p "$b/dconf" "$b/files" "$bk/remocao-20261201-100000" "${paleta%/*}"
+  : >"$b/dconf/index.tsv"
+  printf 'absent\t%s\t\n' "$paleta" >"$b/files.tsv"
+  getent passwd "$(id -un)" | cut -d: -f7 >"$b/login-shell"   # o shell de agora: nada de chsh
+  : >"$b/extensions-before.txt"; : >"$b/packages-before.txt"; : >"$b/packages-installed.txt"
+  ln -s 20261128-132343 "$bk/original"
+  # A pasta do remover-dependencias.sh não tem files.tsv e vem depois de "original" na ordem do glob
+  printf '[/]\n' >"$bk/remocao-20261201-100000/shell.ini"
+  for args in "--restore" "--restore $b"; do
+    printf 'azul\n' >"$paleta"
+    # Um processo à parte: dentro de $(…) ou de um teste com &&, o Bash desligaria o set -e do script.
+    # O D-Bus é de mentira, mas sem seções no index.tsv o restore não o usa
+    # shellcheck disable=SC2086  # os argumentos são separados de propósito
+    saida=$(env -i HOME="$HOME" USER="$(id -un)" PATH=/usr/bin:/bin LANG=C.UTF-8 \
+      DBUS_SESSION_BUS_ADDRESS=unix:path=/nao-existe "$RAIZ/setup-ubuntu.sh" $args 2>&1) && rc=0 || rc=$?
+    igual 0 "$rc" "$args não devia falhar com uma pasta remocao-* nos backups:\n$saida"
+    nao_contem "$saida" "Erro na linha" "$args não devia parar no meio"
+    nao_existe "$paleta" "$args devia apagar o arquivo que o script criou"
+  done
+  existe "$bk/remocao-20261201-100000/shell.ini" "o restore não devia mexer na pasta remocao-*"
+}

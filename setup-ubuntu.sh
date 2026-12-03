@@ -1427,7 +1427,11 @@ restore() {
   # dconf nova no script, um arquivo de outro terminal) volta ao estado de antes desse primeiro toque
   local chain=() all started=0 b
   local -A seen=() dseen=()
-  all=$(for b in "$BACKUP_ROOT"/*/; do [[ -f $b/files.tsv ]] && readlink -f "$b"; done | LC_ALL=C sort -u)
+  # Só as pastas com files.tsv são backups (as remocao-* do remover-dependencias.sh não têm). O if,
+  # e não um &&, porque com o pipefail a última pasta sem files.tsv derrubaria a atribuição inteira
+  all=$(for b in "$BACKUP_ROOT"/*/; do
+    if [[ -f $b/files.tsv ]]; then readlink -f "$b"; fi
+  done | LC_ALL=C sort -u)
   while IFS= read -r b; do
     [[ $b == "$dir" ]] && started=1
     if (( started )); then chain+=("$b"); fi
